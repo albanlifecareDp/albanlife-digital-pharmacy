@@ -1,0 +1,226 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AlbanLife Care Digital Pharmacy</title>
+<style>
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #f4f8f5;
+  color: #183b2b;
+}
+header {
+  background: #087b45;
+  color: white;
+  padding: 25px 15px;
+  text-align: center;
+}
+header h1 { margin: 0 0 8px; }
+main {
+  max-width: 850px;
+  margin: 25px auto;
+  padding: 15px;
+}
+.search {
+  width: 100%;
+  padding: 15px;
+  box-sizing: border-box;
+  border: 1px solid #ccc;
+  border-radius: 8px;
+  font-size: 16px;
+}
+h2 { color: #087b45; }
+.product {
+  background: white;
+  padding: 16px;
+  margin: 12px 0;
+  border-radius: 9px;
+  box-shadow: 0 2px 6px #ddd;
+}
+.product h3 { margin-top: 0; }
+.price { color: #087b45; font-weight: bold; }
+button {
+  background: #087b45;
+  color: white;
+  border: 0;
+  padding: 11px 16px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+footer {
+  background: #087b45;
+  color: white;
+  text-align: center;
+  padding: 20px;
+}
+</style>
+</head>
+<body>
+
+<header>
+<h1>AlbanLife Care Digital Pharmacy</h1>
+<p>Your Trusted Digital Pharmacy</p>
+</header>
+
+<main>
+<h2>Find Your Products</h2>
+
+<input
+  class="search"
+  id="search"
+  type="search"
+  placeholder="Search medicines and wellness products..."
+>
+
+<p id="status">Connecting to product catalogue...</p>
+
+<section id="products"></section>
+
+<h2>Shopping Cart</h2>
+<div id="cart">Your cart is empty.</div>
+<h3 id="total">Total: ₦0</h3>
+
+<button onclick="alert('Online checkout will be activated after payment setup.')">
+Proceed to Checkout
+</button>
+
+</main>
+
+<footer>
+<p>AlbanLife Care Digital Pharmacy</p>
+<p>Quality Healthcare Products at Your Convenience</p>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const SUPABASE_URL = "YOUR_SUPABASE_PROJECT_URL";
+const SUPABASE_ANON_KEY = "YOUR_SUPABASE_ANON_KEY";
+
+const db = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_ANON_KEY
+);
+
+let products = [];
+let cart = [];
+
+async function loadProducts() {
+  const status = document.getElementById("status");
+
+  try {
+    const { data, error } = await db
+      .from("products")
+      .select("*")
+      .order("product_name");
+
+    if (error) throw error;
+
+    products = data || [];
+    status.textContent = products.length +
+      " products available.";
+
+    displayProducts(products);
+
+  } catch (error) {
+    status.textContent =
+      "Catalogue connection needs configuration. Please check Supabase settings.";
+    console.error(error);
+  }
+}
+
+function displayProducts(items) {
+  const area = document.getElementById("products");
+  area.replaceChildren();
+
+  if (!items.length) {
+    area.textContent = "No matching products found.";
+    return;
+  }
+
+  items.forEach(product => {
+    const card = document.createElement("div");
+    card.className = "product";
+
+    const name = document.createElement("h3");
+    name.textContent = product.product_name || "Product";
+
+    const details = document.createElement("p");
+    details.textContent =
+      [product.generic_ingredient, product.strength,
+       product.dosage_form, product.pack_size]
+      .filter(Boolean).join(" | ");
+
+    const price = document.createElement("p");
+    price.className = "price";
+    const amount = Number(product.selling_price_ngn || 0);
+    price.textContent = "₦" + amount.toLocaleString("en-NG");
+
+    const button = document.createElement("button");
+    button.textContent = "Add to Cart";
+    button.disabled = Number(product.stock_quantity || 0) <= 0;
+    button.onclick = () => addToCart(product);
+
+    card.append(name, details, price, button);
+    area.appendChild(card);
+  });
+}
+
+document.getElementById("search").addEventListener(
+  "input", function() {
+    const term = this.value.toLowerCase();
+
+    displayProducts(products.filter(p =>
+      [p.product_name, p.generic_ingredient, p.category]
+      .some(value => String(value || "")
+      .toLowerCase().includes(term))
+    ));
+  }
+);
+
+function addToCart(product) {
+  const existing = cart.find(
+    item => item.product_name === product.product_name
+  );
+
+  if (existing) {
+    existing.quantity++;
+  } else {
+    cart.push({...product, quantity: 1});
+  }
+
+  displayCart();
+}
+
+function displayCart() {
+  const area = document.getElementById("cart");
+  area.replaceChildren();
+
+  let total = 0;
+
+  if (!cart.length) {
+    area.textContent = "Your cart is empty.";
+  }
+
+  cart.forEach(item => {
+    const amount = Number(item.selling_price_ngn || 0);
+    total += amount * item.quantity;
+
+    const line = document.createElement("p");
+    line.textContent =
+      item.product_name + " x " + item.quantity +
+      " = ₦" + (amount * item.quantity).toLocaleString("en-NG");
+
+    area.appendChild(line);
+  });
+
+  document.getElementById("total").textContent =
+    "Total: ₦" + total.toLocaleString("en-NG");
+}
+
+loadProducts();
+</script>
+</body>
+</html>
