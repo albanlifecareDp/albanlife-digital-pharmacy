@@ -7,13 +7,10 @@ export default async function handler(req, res) {
   }
 
   try {
-    const {
-      email,
-      cart
-    } = req.body || {};
+    const { email, cart } = req.body || {};
 
     if (
-      !email ||
+      typeof email !== "string" ||
       !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
       !Array.isArray(cart) ||
       cart.length === 0 ||
@@ -24,22 +21,17 @@ export default async function handler(req, res) {
       });
     }
 
-    const paystackSecret =
-      process.env.PAYSTACK_SECRET_KEY;
+    const secretKey = process.env.PAYSTACK_SECRET_KEY;
+    const publicKey = process.env.PAYSTACK_PUBLIC_KEY;
+    const supabaseUrl = process.env.SUPABASE_URL;
+    const supabaseKey = process.env.SUPABASE_PUBLISHABLE_KEY;
 
-    const supabaseUrl =
-      process.env.SUPABASE_URL;
-
-    const supabaseKey =
-      process.env.SUPABASE_PUBLISHABLE_KEY;
-
-    if (!paystackSecret || !supabaseUrl || !supabaseKey) {
+    if (!secretKey || !publicKey || !supabaseUrl || !supabaseKey) {
       return res.status(500).json({
         error: "Payment service is not configured."
       });
     }
 
-    // Retrieve trusted product prices from Supabase.
     const productResponse = await fetch(
       `${supabaseUrl}/rest/v1/products?select=*&limit=1000`,
       {
@@ -130,13 +122,12 @@ export default async function handler(req, res) {
       });
     }
 
-    // Initialize transaction securely with Paystack.
     const paymentResponse = await fetch(
       "https://api.paystack.co/transaction/initialize",
       {
         method: "POST",
         headers: {
-          Authorization: `Bearer ${paystackSecret}`,
+          Authorization: `Bearer ${secretKey}`,
           "Content-Type": "application/json"
         },
         body: JSON.stringify({
@@ -145,6 +136,7 @@ export default async function handler(req, res) {
           currency: "NGN",
           metadata: {
             pharmacy: "AlbanLife Care Digital Pharmacy",
+            total_kobo: amountKobo,
             items: verifiedItems
           }
         })
@@ -161,6 +153,7 @@ export default async function handler(req, res) {
     }
 
     return res.status(200).json({
+      public_key: publicKey,
       access_code: paymentResult.data.access_code,
       reference: paymentResult.data.reference
     });
