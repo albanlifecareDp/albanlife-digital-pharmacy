@@ -336,9 +336,9 @@ async function loadProducts() {
     allProducts = data || [];
 
     status.textContent =
-      allProducts.length + " products available";
+  "Showing 8 products. Search to explore our full catalogue.";
 
-    displayProducts(allProducts);
+displayProducts(allProducts.slice(0, 8));
 
   } catch (error) {
 
