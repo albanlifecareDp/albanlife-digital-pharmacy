@@ -433,17 +433,32 @@ button.onclick = () => addToCart(product);
       button
     );
 
-    container.appendChild(card);
+        container.appendChild(card);
 
   });
+
 }
 
 // SEARCH PRODUCTS
 
 document.getElementById("search")
+
+document.getElementById("search")
 .addEventListener("input", function() {
 
-  const term = this.value.toLowerCase();
+  const term = this.value.trim().toLowerCase();
+
+  const status = document.getElementById("status");
+
+  if (!term) {
+
+    displayProducts(allProducts.slice(0, 8));
+
+    status.textContent =
+      "Showing 8 products. Search to explore our full catalogue.";
+
+    return;
+  }
 
   const filtered = allProducts.filter(product => {
 
@@ -461,6 +476,9 @@ document.getElementById("search")
   });
 
   displayProducts(filtered);
+
+  status.textContent =
+    filtered.length + " matching products found.";
 
 });
 
