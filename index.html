@@ -8,6 +8,7 @@
 <title>AlbanLife Care Digital Pharmacy</title>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://js.paystack.co/v2/inline.js"></script>
 
 <style>
 * {
@@ -252,20 +253,26 @@ footer p {
     <p>Please enter your delivery details.</p>
 
     <input
-      id="customerName"
-      placeholder="Full Name"
-    >
+  id="customerName"
+  placeholder="Full Name"
+>
 
-    <input
-      id="customerPhone"
-      type="tel"
-      placeholder="Phone Number"
-    >
+<input
+  id="customerEmail"
+  type="email"
+  placeholder="Email Address"
+>
 
-    <input
-      id="customerAddress"
-      placeholder="Delivery Address"
-    >
+<input
+  id="customerPhone"
+  type="tel"
+  placeholder="Phone Number"
+>
+
+<input
+  id="customerAddress"
+  placeholder="Delivery Address"
+>
 
     <h3 id="checkoutTotal">Total: ₦0</h3>
 
