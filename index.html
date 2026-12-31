@@ -472,13 +472,12 @@ function addToCart(product) {
 
   if (existing) {
 
-    if (existing.quantity >= stock) {
-      alert("Available stock limit reached.");
-      return;
-    }
+  if (hasStockInfo && existing.quantity >= stock) {
+    alert("Available stock limit reached.");
+    return;
+  }
 
-    existing.quantity++;
-
+  existing.quantity++;
   } else {
 
     cart.push({
