@@ -2,6 +2,7 @@
 export default async function handler(req, res) {
   if (req.method !== "POST") {
     return res.status(405).json({
+      success: false,
       error: "Method not allowed"
     });
   }
@@ -15,6 +16,7 @@ export default async function handler(req, res) {
       reference.length > 100
     ) {
       return res.status(400).json({
+        success: false,
         error: "Invalid payment reference."
       });
     }
@@ -23,6 +25,7 @@ export default async function handler(req, res) {
 
     if (!secretKey) {
       return res.status(500).json({
+        success: false,
         error: "Payment service is not configured."
       });
     }
@@ -31,15 +34,17 @@ export default async function handler(req, res) {
       "https://api.paystack.co/transaction/verify/" +
       encodeURIComponent(reference),
       {
+        method: "GET",
         headers: {
-          Authorization: `Bearer ${secretKey}`
+          Authorization: `Bearer ${secretKey}`,
+          "Content-Type": "application/json"
         }
       }
     );
 
     const result = await response.json();
 
-    if (!response.ok || !result.status) {
+    if (!response.ok || !result.status || !result.data) {
       return res.status(400).json({
         success: false,
         error: "Unable to verify payment."
@@ -48,15 +53,22 @@ export default async function handler(req, res) {
 
     const payment = result.data;
 
+    const expectedAmount = Number(
+      payment.metadata?.total_kobo
+    );
+
     if (
       payment.status !== "success" ||
       payment.currency !== "NGN" ||
       !Number.isSafeInteger(payment.amount) ||
-      payment.amount <= 0
+      payment.amount <= 0 ||
+      !Number.isSafeInteger(expectedAmount) ||
+      expectedAmount !== payment.amount ||
+      payment.reference !== reference
     ) {
       return res.status(400).json({
         success: false,
-        error: "Payment was not successful."
+        error: "Payment verification failed. Amount or payment status did not match."
       });
     }
 
@@ -65,6 +77,7 @@ export default async function handler(req, res) {
       reference: payment.reference,
       amount: payment.amount,
       currency: payment.currency,
+      email: payment.customer?.email,
       message: "Payment successfully verified."
     });
 
@@ -73,7 +86,7 @@ export default async function handler(req, res) {
 
     return res.status(500).json({
       success: false,
-      error: "Payment verification failed."
+      error: "Payment verification failed. Please try again."
     });
   }
 }
