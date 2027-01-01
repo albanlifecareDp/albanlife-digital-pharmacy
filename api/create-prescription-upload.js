@@ -1,7 +1,6 @@
 
-const crypto = require("crypto");
+export default async function handler(req, res) {
 
-module.exports = async function handler(req, res) {
   if (req.method !== "POST") {
     return res.status(405).json({
       success: false,
@@ -10,6 +9,7 @@ module.exports = async function handler(req, res) {
   }
 
   try {
+
     const SUPABASE_URL =
       process.env.SUPABASE_URL ||
       process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -18,91 +18,84 @@ module.exports = async function handler(req, res) {
       process.env.SUPABASE_SERVICE_ROLE_KEY;
 
     if (!SUPABASE_URL || !SERVICE_KEY) {
-      throw new Error("Server configuration is incomplete.");
+      throw new Error(
+        "Server configuration is incomplete."
+      );
     }
 
-    const { file_name, content_type, file_size } = req.body || {};
-
-    const allowedTypes = [
-      "image/jpeg",
-      "image/png",
-      "image/webp",
-      "application/pdf"
-    ];
+    const { request_id } = req.body || {};
 
     if (
-      typeof file_name !== "string" ||
-      !file_name.trim() ||
-      typeof content_type !== "string" ||
-      !allowedTypes.includes(content_type) ||
-      !Number.isInteger(file_size) ||
-      file_size <= 0 ||
-      file_size > 10 * 1024 * 1024
+      typeof request_id !== "string" ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(request_id)
     ) {
       return res.status(400).json({
         success: false,
-        error: "Invalid file. Upload a JPG, PNG, WEBP or PDF up to 10MB."
+        error: "Invalid prescription reference."
       });
     }
 
-    const extensionByType = {
-      "image/jpeg": "jpg",
-      "image/png": "png",
-      "image/webp": "webp",
-      "application/pdf": "pdf"
-    };
-
-    const extension = extensionByType[content_type];
-
-    const filePath =
-      "incoming/" +
-      new Date().toISOString().slice(0, 10) +
-      "/" +
-      crypto.randomUUID() +
-      "." +
-      extension;
-
-    const response = await fetch(
+    const url =
       SUPABASE_URL +
-      "/storage/v1/object/upload/sign/" +
-      "prescription-images/" +
-      filePath,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "apikey": SERVICE_KEY,
-          "Authorization": "Bearer " + SERVICE_KEY
-        },
-        body: JSON.stringify({
-          upsert: false
-        })
+      "/rest/v1/prescription_requests" +
+      "?id=eq." + encodeURIComponent(request_id) +
+      "&select=id,status,customer_message,updated_at";
+
+    const response = await fetch(url, {
+      method: "GET",
+      headers: {
+        apikey: SERVICE_KEY,
+        Authorization: "Bearer " + SERVICE_KEY
       }
-    );
+    });
 
-    const result = await response.json();
+    if (!response.ok) {
+      throw new Error(
+        "Unable to retrieve prescription status."
+      );
+    }
 
-    if (!response.ok || !result.token) {
-      console.error("Supabase upload URL error:", result);
+    const records = await response.json();
 
-      return res.status(500).json({
+    if (!Array.isArray(records) || records.length !== 1) {
+      return res.status(404).json({
         success: false,
-        error: "Unable to prepare secure prescription upload."
+        error: "Prescription request not found."
       });
+    }
+
+    const record = records[0];
+
+    const allowedStatuses = [
+      "pending",
+      "approved",
+      "rejected",
+      "more_info_required"
+    ];
+
+    if (!allowedStatuses.includes(record.status)) {
+      throw new Error("Unknown prescription status.");
     }
 
     return res.status(200).json({
       success: true,
-      path: filePath,
-      token: result.token
+      status: record.status,
+      customer_message: record.customer_message || "",
+      updated_at: record.updated_at || null
     });
 
   } catch (error) {
-    console.error("Prescription upload preparation error:", error);
+
+    console.error(
+      "Prescription status error:",
+      error
+    );
 
     return res.status(500).json({
       success: false,
-      error: "Unable to prepare prescription upload."
+      error: "Unable to check prescription status. Please try again."
     });
+
   }
-};
+
+}
