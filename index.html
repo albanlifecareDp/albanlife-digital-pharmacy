@@ -845,9 +845,31 @@ document.getElementById("prescriptionForm")
     document.getElementById("hospitalName").value.trim();
 
   const hospitalCode =
-    document.getElementById("hospitalCode").value.trim();
+  document.getElementById("hospitalCode").value.trim();
 
-  button.disabled = true;
+// Identify prescription-required products in the cart.
+const prescriptionProducts = cart.filter(item =>
+  String(item.prescription_required || "")
+    .trim()
+    .toLowerCase() === "yes"
+);
+
+// Prescription upload requires at least one
+// prescription-required product in the cart.
+if (prescriptionProducts.length === 0) {
+  message.textContent =
+    "Please add at least one prescription-required medicine to your shopping cart before submitting a prescription.";
+  return;
+}
+
+// Confirm every selected product has a database ID.
+if (prescriptionProducts.some(item => item.id == null)) {
+  message.textContent =
+    "Unable to identify one of your selected products. Please refresh the catalogue and try again.";
+  return;
+}
+
+button.disabled = true;
   message.textContent = "Preparing secure upload...";
 
   try {
@@ -905,13 +927,18 @@ document.getElementById("prescriptionForm")
           "Content-Type": "application/json"
         },
         body: JSON.stringify({
-          customer_name: customerName,
-          customer_email: customerEmail,
-          customer_phone: customerPhone,
-          image_path: uploadData.path,
-          hospital_name: hospitalName,
-          hospital_code: hospitalCode
-        })
+  customer_name: customerName,
+  customer_email: customerEmail,
+  customer_phone: customerPhone,
+  image_path: uploadData.path,
+  hospital_name: hospitalName,
+  hospital_code: hospitalCode,
+
+  products: prescriptionProducts.map(item => ({
+    product_id: item.id,
+    quantity: item.quantity
+  }))
+})
       }
     );
 
