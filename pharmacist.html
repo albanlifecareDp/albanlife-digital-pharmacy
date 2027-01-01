@@ -148,6 +148,16 @@ button:disabled {
   border-radius: 8px;
 }
 
+.prescription-image-area {
+  margin-top: 12px;
+}
+
+.prescription-image-area a {
+  color: #D4AF37;
+  display: block;
+  overflow-wrap: anywhere;
+}
+
 .status {
   color: #D4AF37;
   font-weight: bold;
@@ -229,7 +239,7 @@ const SUPABASE_URL =
   "https://mddcndmlkgfhbtdklyzt.supabase.co";
 
 const SUPABASE_KEY =
-  "sb_publishable_oqxMMgK8gpOLkeYr4fxMOg_Wyr1sO4z";
+  "sb_publishable_oqxMMgK8GpOLkeYr4fxMOg_Wyr1sO4z";
 
 const db = window.supabase.createClient(
   SUPABASE_URL,
@@ -241,7 +251,9 @@ let currentPharmacistId = null;
 function makeElement(tag, className, content) {
   const element = document.createElement(tag);
 
-  if (className) element.className = className;
+  if (className) {
+    element.className = className;
+  }
 
   if (content !== undefined) {
     element.textContent = content;
@@ -348,7 +360,7 @@ async function loadPrescriptions() {
   list.replaceChildren();
 
   try {
-    const { data, error } = await db
+    const { data: requests, error } = await db
       .from("prescription_requests")
       .select(`
         id,
@@ -368,18 +380,38 @@ async function loadPrescriptions() {
 
     if (error) throw error;
 
-    if (!data || data.length === 0) {
+    if (!requests || requests.length === 0) {
       message.textContent =
         "There are currently no pending prescription requests.";
       return;
     }
 
-    message.textContent =
-      data.length + " pending prescription request(s).";
+    const requestIds = requests.map(request => request.id);
 
-    data.forEach(request => {
-      list.appendChild(createPrescriptionCard(request));
+    const { data: items, error: itemsError } = await db
+      .from("prescription_request_items")
+      .select(`
+        prescription_request_id,
+        product_id,
+        product_name,
+        quantity
+      `)
+      .in("prescription_request_id", requestIds);
+
+    if (itemsError) throw itemsError;
+
+    requests.forEach(request => {
+      const requestedItems = (items || []).filter(
+        item => item.prescription_request_id === request.id
+      );
+
+      list.appendChild(
+        createPrescriptionCard(request, requestedItems)
+      );
     });
+
+    message.textContent =
+      requests.length + " pending prescription request(s).";
 
   } catch (error) {
     message.textContent =
@@ -389,7 +421,7 @@ async function loadPrescriptions() {
   }
 }
 
-function createPrescriptionCard(request) {
+function createPrescriptionCard(request, requestedItems = []) {
   const card = makeElement("div", "dashboard-card");
 
   card.appendChild(
@@ -401,11 +433,11 @@ function createPrescriptionCard(request) {
   );
 
   card.appendChild(
-    makeElement("div", "detail", "Customer: " + request.customer_name)
+    makeElement("div", "detail", "Customer: " + (request.customer_name || "Not provided"))
   );
 
   card.appendChild(
-    makeElement("div", "detail", "Email: " + request.customer_email)
+    makeElement("div", "detail", "Email: " + (request.customer_email || "Not provided"))
   );
 
   if (request.customer_phone) {
@@ -435,7 +467,7 @@ function createPrescriptionCard(request) {
     makeElement(
       "div",
       "detail",
-      "OCR status: " + request.ocr_status
+      "OCR status: " + (request.ocr_status || "Not available")
     )
   );
 
@@ -447,7 +479,38 @@ function createPrescriptionCard(request) {
     )
   );
 
-  card.appendChild(makeElement("h3", "", "OCR Extracted Text"));
+  // DISPLAY REQUESTED MEDICINES
+
+  card.appendChild(
+    makeElement("h3", "", "Requested Medicines")
+  );
+
+  if (requestedItems.length > 0) {
+    requestedItems.forEach(item => {
+      const medicine = makeElement(
+        "div",
+        "detail",
+        (item.product_name || "Unnamed product") +
+        " — Quantity: " + item.quantity
+      );
+
+      card.appendChild(medicine);
+    });
+  } else {
+    card.appendChild(
+      makeElement(
+        "div",
+        "detail",
+        "No requested medicine records found."
+      )
+    );
+  }
+
+  // DISPLAY OCR TEXT
+
+  card.appendChild(
+    makeElement("h3", "", "OCR Extracted Text")
+  );
 
   card.appendChild(
     makeElement(
@@ -457,6 +520,8 @@ function createPrescriptionCard(request) {
     )
   );
 
+  // PRESCRIPTION IMAGE BUTTON
+
   const imageButton = makeElement(
     "button",
     "secondary",
@@ -464,31 +529,42 @@ function createPrescriptionCard(request) {
   );
 
   imageButton.addEventListener("click", () => {
-    openPrescriptionImage(request.image_path, card, imageButton);
+    openPrescriptionImage(
+      request.image_path,
+      card,
+      imageButton
+    );
   });
 
   card.appendChild(imageButton);
 
-  const imageArea = makeElement("div", "");
-  card.appendChild(imageArea);
-
-  const customerMessage = document.createElement("textarea");
-  customerMessage.placeholder =
-    "Message to customer (required when requesting more information or rejecting)";
+  // CUSTOMER MESSAGE
 
   card.appendChild(
     makeElement("h3", "", "Customer Message")
   );
+
+  const customerMessage = document.createElement("textarea");
+
+  customerMessage.placeholder =
+    "Message to customer (required when requesting more information or rejecting)";
+
   card.appendChild(customerMessage);
 
-  const internalNotes = document.createElement("textarea");
-  internalNotes.placeholder =
-    "Private pharmacist review notes (not shown to customer)";
+  // PRIVATE PHARMACIST NOTES
 
   card.appendChild(
     makeElement("h3", "", "Private Pharmacist Notes")
   );
+
+  const internalNotes = document.createElement("textarea");
+
+  internalNotes.placeholder =
+    "Private pharmacist review notes (not shown to customer)";
+
   card.appendChild(internalNotes);
+
+  // APPROVE BUTTON
 
   const approveButton = makeElement(
     "button",
@@ -509,6 +585,8 @@ function createPrescriptionCard(request) {
 
   card.appendChild(approveButton);
 
+  // REJECT BUTTON
+
   const rejectButton = makeElement(
     "button",
     "reject",
@@ -527,6 +605,8 @@ function createPrescriptionCard(request) {
   });
 
   card.appendChild(rejectButton);
+
+  // REQUEST MORE INFORMATION BUTTON
 
   const moreInfoButton = makeElement(
     "button",
@@ -569,34 +649,51 @@ async function openPrescriptionImage(path, card, button) {
 
     if (error) throw error;
 
-    const imageArea = card.querySelector(".prescription-image-area");
+    if (!data || !data.signedUrl) {
+      throw new Error("Supabase did not return an image URL.");
+    }
 
-    if (imageArea) imageArea.remove();
+    let area = card.querySelector(
+      ".prescription-image-area"
+    );
 
-    const area = makeElement("div", "prescription-image-area");
+    if (!area) {
+      area = makeElement(
+        "div",
+        "prescription-image-area"
+      );
+
+      card.appendChild(area);
+    }
+
+    area.replaceChildren();
 
     const link = document.createElement("a");
+
     link.href = data.signedUrl;
     link.target = "_blank";
     link.rel = "noopener noreferrer";
-    link.textContent = "Open private prescription file";
+    link.textContent = "Open prescription in new tab";
 
     area.appendChild(link);
 
     const image = document.createElement("img");
+
     image.src = data.signedUrl;
-    image.alt = "Customer prescription image";
+    image.alt = "Uploaded prescription";
     image.className = "prescription-image";
 
     image.onerror = () => {
-      image.remove();
+      image.alt = "Image preview unavailable. Use the link above.";
     };
 
     area.appendChild(image);
-    card.appendChild(area);
 
   } catch (error) {
-    alert("Unable to open prescription image: " + error.message);
+    alert(
+      "Unable to open prescription image: " +
+      error.message
+    );
   } finally {
     button.disabled = false;
     button.textContent = "Open Prescription Image";
@@ -633,6 +730,7 @@ async function submitDecision(
   button.disabled = true;
 
   const result = card.querySelector(".message");
+
   result.textContent = "Saving pharmacist decision...";
 
   try {
@@ -687,6 +785,7 @@ async function logout() {
 db.auth.onAuthStateChange((event) => {
   if (event === "SIGNED_OUT") {
     currentPharmacistId = null;
+
     document.getElementById("loginPanel").classList.remove("hidden");
     document.getElementById("dashboard").classList.add("hidden");
     document.getElementById("prescriptionList").replaceChildren();
@@ -694,7 +793,9 @@ db.auth.onAuthStateChange((event) => {
 });
 
 checkPharmacistAccess().then(authorised => {
-  if (authorised) loadPrescriptions();
+  if (authorised) {
+    loadPrescriptions();
+  }
 });
 </script>
 
