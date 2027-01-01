@@ -126,10 +126,6 @@ button:disabled {
   overflow-wrap: anywhere;
 }
 
-.detail strong {
-  color: #D4AF37;
-}
-
 .ocr-box {
   background: #102B49;
   padding: 12px;
@@ -156,11 +152,6 @@ button:disabled {
   color: #D4AF37;
   display: block;
   overflow-wrap: anywhere;
-}
-
-.status {
-  color: #D4AF37;
-  font-weight: bold;
 }
 </style>
 </head>
@@ -235,16 +226,20 @@ button:disabled {
 </main>
 
 <script>
+
+// SUPABASE CONNECTION
+
 const SUPABASE_URL =
   "https://mddcndmlkgfhbtdklyzt.supabase.co";
 
 const SUPABASE_KEY =
-eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1kZGNuZG1sa2dmaGJ0ZGtseXp0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg1NzMzNDQsImV4cCI6MjExNDE0OTM0NH0.t3p8P3r77PzbZz3uswroD65ZoPssJAvbAjHEEdWJAkU
+  "sb_publishable_oqxMMgK8gpOLkeYr4fxMOg_Wyr1sO4z";
 
-const db = window.supabase.createClient(
-  SUPABASE_URL,
-  SUPABASE_KEY
-);
+if (!window.supabase) {
+  document.getElementById("loginMessage").textContent =
+    "Supabase library failed to load. Please refresh the page.";
+  throw new Error("Supabase library not loaded.");
+}
 
 const db = window.supabase.createClient(
   SUPABASE_URL,
@@ -253,12 +248,13 @@ const db = window.supabase.createClient(
 
 let currentPharmacistId = null;
 
+
+// HELPER
+
 function makeElement(tag, className, content) {
   const element = document.createElement(tag);
 
-  if (className) {
-    element.className = className;
-  }
+  if (className) element.className = className;
 
   if (content !== undefined) {
     element.textContent = content;
@@ -266,6 +262,9 @@ function makeElement(tag, className, content) {
 
   return element;
 }
+
+
+// CHECK PHARMACIST ACCESS
 
 async function checkPharmacistAccess() {
   const loginPanel = document.getElementById("loginPanel");
@@ -287,11 +286,21 @@ async function checkPharmacistAccess() {
     .eq("user_id", data.session.user.id)
     .maybeSingle();
 
-  if (
-    pharmacistError ||
-    !pharmacist ||
-    pharmacist.is_active !== true
-  ) {
+  if (pharmacistError) {
+    loginMessage.textContent =
+      "Unable to verify pharmacist access: " +
+      pharmacistError.message;
+
+    await db.auth.signOut();
+
+    currentPharmacistId = null;
+    loginPanel.classList.remove("hidden");
+    dashboard.classList.add("hidden");
+
+    return false;
+  }
+
+  if (!pharmacist || pharmacist.is_active !== true) {
     await db.auth.signOut();
 
     currentPharmacistId = null;
@@ -311,6 +320,9 @@ async function checkPharmacistAccess() {
 
   return true;
 }
+
+
+// PHARMACIST LOGIN
 
 async function login() {
   const button = document.getElementById("loginButton");
@@ -350,6 +362,9 @@ async function login() {
     button.disabled = false;
   }
 }
+
+
+// LOAD PRESCRIPTIONS
 
 async function loadPrescriptions() {
   const button = document.getElementById("refreshButton");
@@ -426,6 +441,9 @@ async function loadPrescriptions() {
   }
 }
 
+
+// CREATE PRESCRIPTION CARD
+
 function createPrescriptionCard(request, requestedItems = []) {
   const card = makeElement("div", "dashboard-card");
 
@@ -438,53 +456,45 @@ function createPrescriptionCard(request, requestedItems = []) {
   );
 
   card.appendChild(
-    makeElement("div", "detail", "Customer: " + (request.customer_name || "Not provided"))
+    makeElement("div", "detail",
+      "Customer: " + (request.customer_name || "Not provided"))
   );
 
   card.appendChild(
-    makeElement("div", "detail", "Email: " + (request.customer_email || "Not provided"))
+    makeElement("div", "detail",
+      "Email: " + (request.customer_email || "Not provided"))
   );
 
   if (request.customer_phone) {
     card.appendChild(
-      makeElement("div", "detail", "Phone: " + request.customer_phone)
+      makeElement("div", "detail",
+        "Phone: " + request.customer_phone)
     );
   }
 
   card.appendChild(
-    makeElement(
-      "div",
-      "detail",
-      "Hospital: " + (request.hospital_name || "Not provided")
-    )
+    makeElement("div", "detail",
+      "Hospital: " + (request.hospital_name || "Not provided"))
   );
 
   card.appendChild(
-    makeElement(
-      "div",
-      "detail",
+    makeElement("div", "detail",
       "Hospital code verified: " +
-      (request.hospital_code_verified ? "Yes" : "No / Not applicable")
-    )
+      (request.hospital_code_verified ? "Yes" : "No / Not applicable"))
   );
 
   card.appendChild(
-    makeElement(
-      "div",
-      "detail",
-      "OCR status: " + (request.ocr_status || "Not available")
-    )
+    makeElement("div", "detail",
+      "OCR status: " + (request.ocr_status || "Not available"))
   );
 
   card.appendChild(
-    makeElement(
-      "div",
-      "detail",
-      "Submitted: " + new Date(request.created_at).toLocaleString()
-    )
+    makeElement("div", "detail",
+      "Submitted: " + new Date(request.created_at).toLocaleString())
   );
 
-  // DISPLAY REQUESTED MEDICINES
+
+  // REQUESTED MEDICINES
 
   card.appendChild(
     makeElement("h3", "", "Requested Medicines")
@@ -492,26 +502,24 @@ function createPrescriptionCard(request, requestedItems = []) {
 
   if (requestedItems.length > 0) {
     requestedItems.forEach(item => {
-      const medicine = makeElement(
-        "div",
-        "detail",
-        (item.product_name || "Unnamed product") +
-        " — Quantity: " + item.quantity
+      card.appendChild(
+        makeElement(
+          "div",
+          "detail",
+          (item.product_name || "Unnamed product") +
+          " — Quantity: " + item.quantity
+        )
       );
-
-      card.appendChild(medicine);
     });
   } else {
     card.appendChild(
-      makeElement(
-        "div",
-        "detail",
-        "No requested medicine records found."
-      )
+      makeElement("div", "detail",
+        "No requested medicine records found.")
     );
   }
 
-  // DISPLAY OCR TEXT
+
+  // OCR TEXT
 
   card.appendChild(
     makeElement("h3", "", "OCR Extracted Text")
@@ -525,7 +533,8 @@ function createPrescriptionCard(request, requestedItems = []) {
     )
   );
 
-  // PRESCRIPTION IMAGE BUTTON
+
+  // PRESCRIPTION IMAGE
 
   const imageButton = makeElement(
     "button",
@@ -543,6 +552,7 @@ function createPrescriptionCard(request, requestedItems = []) {
 
   card.appendChild(imageButton);
 
+
   // CUSTOMER MESSAGE
 
   card.appendChild(
@@ -555,6 +565,7 @@ function createPrescriptionCard(request, requestedItems = []) {
     "Message to customer (required when requesting more information or rejecting)";
 
   card.appendChild(customerMessage);
+
 
   // PRIVATE PHARMACIST NOTES
 
@@ -569,7 +580,8 @@ function createPrescriptionCard(request, requestedItems = []) {
 
   card.appendChild(internalNotes);
 
-  // APPROVE BUTTON
+
+  // APPROVE
 
   const approveButton = makeElement(
     "button",
@@ -590,7 +602,8 @@ function createPrescriptionCard(request, requestedItems = []) {
 
   card.appendChild(approveButton);
 
-  // REJECT BUTTON
+
+  // REJECT
 
   const rejectButton = makeElement(
     "button",
@@ -611,7 +624,8 @@ function createPrescriptionCard(request, requestedItems = []) {
 
   card.appendChild(rejectButton);
 
-  // REQUEST MORE INFORMATION BUTTON
+
+  // REQUEST MORE INFORMATION
 
   const moreInfoButton = makeElement(
     "button",
@@ -638,6 +652,9 @@ function createPrescriptionCard(request, requestedItems = []) {
   return card;
 }
 
+
+// OPEN PRESCRIPTION IMAGE
+
 async function openPrescriptionImage(path, card, button) {
   if (!path) {
     alert("No prescription image is attached.");
@@ -658,16 +675,10 @@ async function openPrescriptionImage(path, card, button) {
       throw new Error("Supabase did not return an image URL.");
     }
 
-    let area = card.querySelector(
-      ".prescription-image-area"
-    );
+    let area = card.querySelector(".prescription-image-area");
 
     if (!area) {
-      area = makeElement(
-        "div",
-        "prescription-image-area"
-      );
-
+      area = makeElement("div", "prescription-image-area");
       card.appendChild(area);
     }
 
@@ -696,14 +707,16 @@ async function openPrescriptionImage(path, card, button) {
 
   } catch (error) {
     alert(
-      "Unable to open prescription image: " +
-      error.message
+      "Unable to open prescription image: " + error.message
     );
   } finally {
     button.disabled = false;
     button.textContent = "Open Prescription Image";
   }
 }
+
+
+// SAVE PHARMACIST DECISION
 
 async function submitDecision(
   requestId,
@@ -775,8 +788,16 @@ async function submitDecision(
   }
 }
 
+
+// LOGOUT
+
 async function logout() {
-  await db.auth.signOut();
+  const { error } = await db.auth.signOut();
+
+  if (error) {
+    alert("Unable to sign out: " + error.message);
+    return;
+  }
 
   currentPharmacistId = null;
 
@@ -786,6 +807,9 @@ async function logout() {
   document.getElementById("loginMessage").textContent = "";
   document.getElementById("prescriptionList").replaceChildren();
 }
+
+
+// AUTHENTICATION STATE
 
 db.auth.onAuthStateChange((event) => {
   if (event === "SIGNED_OUT") {
@@ -797,11 +821,15 @@ db.auth.onAuthStateChange((event) => {
   }
 });
 
+
+// CHECK EXISTING LOGIN SESSION
+
 checkPharmacistAccess().then(authorised => {
   if (authorised) {
     loadPrescriptions();
   }
 });
+
 </script>
 
 </body>
