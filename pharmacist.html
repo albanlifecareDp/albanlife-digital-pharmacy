@@ -1,0 +1,300 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<title>AlbanLife Care Pharmacist Dashboard</title>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #071B35;
+  color: white;
+}
+
+header {
+  padding: 24px 16px;
+  text-align: center;
+  border-bottom: 3px solid #D4AF37;
+}
+
+header h1 {
+  color: #D4AF37;
+  margin: 0 0 8px;
+  font-size: 23px;
+}
+
+.container {
+  width: 92%;
+  max-width: 750px;
+  margin: 30px auto;
+}
+
+.panel {
+  background: #102B49;
+  border: 1px solid #D4AF37;
+  border-radius: 12px;
+  padding: 22px;
+  margin-bottom: 20px;
+}
+
+h2, h3 { color: #D4AF37; }
+
+input {
+  width: 100%;
+  padding: 14px;
+  margin: 9px 0;
+  border: 1px solid #D4AF37;
+  border-radius: 6px;
+  font-size: 16px;
+}
+
+button {
+  width: 100%;
+  padding: 14px;
+  margin-top: 12px;
+  background: #D4AF37;
+  color: #071B35;
+  border: none;
+  border-radius: 6px;
+  font-weight: bold;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+.secondary {
+  background: transparent;
+  color: white;
+  border: 1px solid #D4AF37;
+}
+
+.hidden { display: none; }
+
+.message {
+  margin-top: 14px;
+  padding: 12px;
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+}
+
+.small {
+  font-size: 13px;
+  line-height: 1.6;
+  color: #dce5ef;
+}
+
+.dashboard-card {
+  background: #071B35;
+  border: 1px solid #34516e;
+  border-radius: 8px;
+  padding: 16px;
+  margin-top: 12px;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <h1>AlbanLife Care</h1>
+  <div>Pharmacist Dashboard</div>
+</header>
+
+<main class="container">
+
+  <section id="loginPanel" class="panel">
+    <h2>Pharmacist Login</h2>
+
+    <p class="small">
+      Sign in using your authorised AlbanLife pharmacist account.
+    </p>
+
+    <input
+      id="email"
+      type="email"
+      placeholder="Pharmacist email"
+      autocomplete="username"
+    >
+
+    <input
+      id="password"
+      type="password"
+      placeholder="Password"
+      autocomplete="current-password"
+    >
+
+    <button id="loginButton" onclick="login()">
+      Sign In
+    </button>
+
+    <div id="loginMessage" class="message"></div>
+  </section>
+
+  <section id="dashboard" class="hidden">
+
+    <div class="panel">
+      <h2>Welcome, Pharmacist</h2>
+
+      <p class="small">
+        This is your secure pharmacist workspace for prescription
+        review and approval.
+      </p>
+
+      <button class="secondary" onclick="logout()">
+        Sign Out
+      </button>
+    </div>
+
+    <div class="panel">
+      <h2>Prescription Review</h2>
+
+      <div class="dashboard-card">
+        <h3>Pending Prescriptions</h3>
+
+        <p class="small">
+          Your prescription requests will appear here after the
+          prescription submission and review system is connected.
+        </p>
+
+        <p id="queueStatus">
+          Prescription queue is not yet connected.
+        </p>
+      </div>
+
+      <div class="dashboard-card">
+        <h3>Review Decisions</h3>
+
+        <p class="small">
+          Pharmacists will be able to approve prescriptions,
+          reject them, or request additional information.
+        </p>
+      </div>
+    </div>
+
+  </section>
+
+</main>
+
+<script>
+const SUPABASE_URL =
+  "https://mddcndmlkgfhbtdklyzt.supabase.co";
+
+const SUPABASE_KEY =
+  "sb_publishable_oqxMMgK8gpOLkeYr4fxMOg_Wyr1sO4z";
+
+const db = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_KEY
+);
+
+async function checkPharmacistAccess() {
+  const loginPanel = document.getElementById("loginPanel");
+  const dashboard = document.getElementById("dashboard");
+  const loginMessage = document.getElementById("loginMessage");
+
+  const { data, error } = await db.auth.getSession();
+
+  if (error || !data.session) {
+    loginPanel.classList.remove("hidden");
+    dashboard.classList.add("hidden");
+    return false;
+  }
+
+  const { data: pharmacist, error: pharmacistError } = await db
+    .from("pharmacist_users")
+    .select("user_id, is_active")
+    .eq("user_id", data.session.user.id)
+    .maybeSingle();
+
+  if (
+    pharmacistError ||
+    !pharmacist ||
+    pharmacist.is_active !== true
+  ) {
+    await db.auth.signOut();
+
+    loginPanel.classList.remove("hidden");
+    dashboard.classList.add("hidden");
+
+    loginMessage.textContent =
+      "Access denied. This account is not an active authorised pharmacist.";
+
+    return false;
+  }
+
+  loginPanel.classList.add("hidden");
+  dashboard.classList.remove("hidden");
+
+  return true;
+}
+
+async function login() {
+  const button = document.getElementById("loginButton");
+  const message = document.getElementById("loginMessage");
+
+  const email = document.getElementById("email").value.trim();
+  const password = document.getElementById("password").value;
+
+  if (!email || !password) {
+    message.textContent = "Enter your email and password.";
+    return;
+  }
+
+  button.disabled = true;
+  message.textContent = "Signing in...";
+
+  try {
+    const { error } = await db.auth.signInWithPassword({
+      email,
+      password
+    });
+
+    if (error) throw error;
+
+    const authorised = await checkPharmacistAccess();
+
+    if (!authorised) return;
+
+    message.textContent = "";
+
+  } catch (error) {
+    message.textContent =
+      error.message || "Unable to sign in.";
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function logout() {
+  await db.auth.signOut();
+
+  document.getElementById("loginPanel").classList.remove("hidden");
+  document.getElementById("dashboard").classList.add("hidden");
+  document.getElementById("password").value = "";
+  document.getElementById("loginMessage").textContent = "";
+}
+
+db.auth.onAuthStateChange((event) => {
+  if (event === "SIGNED_OUT") {
+    document.getElementById("loginPanel").classList.remove("hidden");
+    document.getElementById("dashboard").classList.add("hidden");
+  }
+});
+
+checkPharmacistAccess();
+</script>
+
+</body>
+</html>
