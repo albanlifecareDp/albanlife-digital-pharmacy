@@ -1,5 +1,5 @@
 
-const crypto = require("crypto");
+import { createHash } from "crypto";
 
 export default async function handler(req, res) {
   if (req.method !== "POST") {
@@ -10,15 +10,16 @@ export default async function handler(req, res) {
   }
 
   let createdRequestId = null;
-let SUPABASE_URL;
-let SERVICE_KEY;
+  let SUPABASE_URL;
+  let SERVICE_KEY;
+
   try {
     SUPABASE_URL =
-  process.env.SUPABASE_URL ||
-  process.env.NEXT_PUBLIC_SUPABASE_URL;
+      process.env.SUPABASE_URL ||
+      process.env.NEXT_PUBLIC_SUPABASE_URL;
 
-SERVICE_KEY =
-  process.env.SUPABASE_SERVICE_ROLE_KEY;
+    SERVICE_KEY =
+      process.env.SUPABASE_SERVICE_ROLE_KEY;
 
     const HOSPITAL_SECRET =
       process.env.HOSPITAL_CODE_SECRET;
@@ -74,11 +75,12 @@ SERVICE_KEY =
       });
     }
 
-    // UPLOAD REFERENCE VALIDATION
+    // PRESCRIPTION UPLOAD REFERENCE VALIDATION
+    // Must match create-prescription-upload.js
 
     const validPath =
       typeof image_path === "string" &&
-      /^incoming\/\d{4}-\d{2}-\d{2}\/[0-9a-f-]{36}\.(jpg|png|webp|pdf)$/i
+      /^prescriptions\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|png|webp|pdf)$/i
         .test(image_path);
 
     if (!validPath) {
@@ -88,11 +90,18 @@ SERVICE_KEY =
       });
     }
 
+    // VERIFY THAT THE FILE EXISTS IN SUPABASE
+
+    const encodedPath = image_path
+      .split("/")
+      .map(encodeURIComponent)
+      .join("/");
+
     const storageResponse = await fetch(
-      SUPABASE_URL +
+      SUPABASE_URL.replace(/\/+$/, "") +
       "/storage/v1/object/authenticated/" +
       "prescription-images/" +
-      image_path.split("/").map(encodeURIComponent).join("/"),
+      encodedPath,
       {
         method: "HEAD",
         headers: {
@@ -144,8 +153,10 @@ SERVICE_KEY =
       seenIds.add(id);
     }
 
+    // VERIFY PRODUCTS AGAINST SUPABASE CATALOGUE
+
     const productResponse = await fetch(
-      SUPABASE_URL +
+      SUPABASE_URL.replace(/\/+$/, "") +
       "/rest/v1/products" +
       "?select=id,product_name,prescription_required,requires_hospital_code" +
       "&limit=1000",
@@ -173,7 +184,8 @@ SERVICE_KEY =
       if (
         !product ||
         String(product.prescription_required || "")
-          .trim().toLowerCase() !== "yes"
+          .trim()
+          .toLowerCase() !== "yes"
       ) {
         return res.status(400).json({
           success: false,
@@ -247,15 +259,15 @@ SERVICE_KEY =
       const normalizedCode =
         hospital_code.trim().toUpperCase();
 
-      const codeHash = crypto
-        .createHash("sha256")
+      const codeHash = createHash("sha256")
         .update(HOSPITAL_SECRET + ":" + normalizedCode)
         .digest("hex");
 
       const hospitalResponse = await fetch(
-        SUPABASE_URL +
+        SUPABASE_URL.replace(/\/+$/, "") +
         "/rest/v1/partner_hospitals" +
-        "?hospital_code_hash=eq." + codeHash +
+        "?hospital_code_hash=eq." +
+        encodeURIComponent(codeHash) +
         "&select=hospital_name,is_active",
         {
           headers: {
@@ -287,7 +299,8 @@ SERVICE_KEY =
     // CREATE PRESCRIPTION REQUEST
 
     const insertResponse = await fetch(
-      SUPABASE_URL + "/rest/v1/prescription_requests",
+      SUPABASE_URL.replace(/\/+$/, "") +
+      "/rest/v1/prescription_requests",
       {
         method: "POST",
         headers: {
@@ -313,7 +326,11 @@ SERVICE_KEY =
 
     const inserted = await insertResponse.json();
 
-    if (!insertResponse.ok || !inserted.length) {
+    if (
+      !insertResponse.ok ||
+      !Array.isArray(inserted) ||
+      !inserted.length
+    ) {
       throw new Error("Unable to register prescription request.");
     }
 
@@ -329,7 +346,8 @@ SERVICE_KEY =
     }));
 
     const itemResponse = await fetch(
-      SUPABASE_URL + "/rest/v1/prescription_request_items",
+      SUPABASE_URL.replace(/\/+$/, "") +
+      "/rest/v1/prescription_request_items",
       {
         method: "POST",
         headers: {
@@ -356,11 +374,12 @@ SERVICE_KEY =
   } catch (error) {
     console.error("Prescription submission error:", error);
 
-    // Remove incomplete request if product linking failed.
-    if (createdRequestId) {
+    // CLEAN UP INCOMPLETE REQUEST
+
+    if (createdRequestId && SUPABASE_URL && SERVICE_KEY) {
       try {
         await fetch(
-          SUPABASE_URL +
+          SUPABASE_URL.replace(/\/+$/, "") +
           "/rest/v1/prescription_requests?id=eq." +
           encodeURIComponent(createdRequestId),
           {
