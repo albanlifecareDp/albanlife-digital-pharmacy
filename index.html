@@ -595,6 +595,7 @@ function showCheckout() {
 
 // CUSTOMER CHECKOUT AND PAYSTACK PAYMENT
 
+
 async function confirmOrder() {
   const name = document.getElementById("customerName").value.trim();
   const email = document.getElementById("customerEmail").value.trim();
@@ -619,28 +620,38 @@ async function confirmOrder() {
   }
 
   if (typeof PaystackPop === "undefined") {
-    message.textContent = "Payment service is unavailable. Please refresh the page and try again.";
+    message.textContent =
+      "Payment service is unavailable. Please refresh the page and try again.";
     return;
   }
 
+  const checkoutButton =
+    document.querySelector("#checkoutPanel button");
+
+  checkoutButton.disabled = true;
   message.textContent = "Preparing your secure payment...";
 
   try {
-const response = await fetch("/api/initialize-payment", {
+    const response = await fetch("/api/initialize-payment", {
       method: "POST",
       headers: {
         "Content-Type": "application/json"
       },
       body: JSON.stringify({
         email: email,
-        cart: cart
+        cart: cart,
+        customerName: name,
+        customerPhone: phone,
+        deliveryAddress: address
       })
     });
 
     const paymentData = await response.json();
 
     if (!response.ok || !paymentData.access_code) {
-      throw new Error(paymentData.error || "Unable to initialize payment.");
+      throw new Error(
+        paymentData.error || "Unable to initialize payment."
+      );
     }
 
     message.textContent = "Opening secure Paystack checkout...";
@@ -648,8 +659,10 @@ const response = await fetch("/api/initialize-payment", {
     const popup = new PaystackPop();
 
     popup.resumeTransaction(paymentData.access_code, {
+
       onSuccess: async function(transaction) {
-        message.textContent = "Payment received. Verifying your transaction...";
+        message.textContent =
+          "Payment received. Verifying your transaction...";
 
         try {
           const verifyResponse = await fetch("/api/verify-payment", {
@@ -665,40 +678,59 @@ const response = await fetch("/api/initialize-payment", {
           const verifyData = await verifyResponse.json();
 
           if (!verifyResponse.ok || !verifyData.success) {
-            throw new Error(verifyData.error || "Payment verification failed.");
+            throw new Error(
+              verifyData.error || "Payment verification failed."
+            );
           }
 
           message.textContent =
             "PAYMENT SUCCESSFUL!\n\n" +
             "Thank you, " + name + ".\n" +
-            "Your payment has been verified.\n" +
+            "Your payment has been verified and your order saved.\n" +
             "Payment Reference: " + verifyData.reference +
             "\n\nPlease keep this reference for your records.";
+
+          // Clear cart only after successful server verification
+          cart = [];
+          updateCart();
+
+          checkoutButton.disabled = false;
 
         } catch (error) {
           message.textContent =
             "Your payment was submitted, but verification could not be completed. " +
             "Please contact AlbanLife Care Digital Pharmacy with this reference: " +
             transaction.reference;
+
+          checkoutButton.disabled = false;
         }
       },
 
       onCancel: function() {
-        message.textContent = "Payment was cancelled. Your cart is still available.";
+        message.textContent =
+          "Payment was cancelled. Your cart is still available.";
+
+        checkoutButton.disabled = false;
       },
 
       onError: function(error) {
         message.textContent =
           "Unable to open payment checkout: " +
           (error.message || "Please try again.");
+
+        checkoutButton.disabled = false;
       }
+
     });
 
   } catch (error) {
     message.textContent =
       error.message || "Something went wrong. Please try again.";
+
+    checkoutButton.disabled = false;
   }
 }
+
 // START WEBSITE
 
 loadProducts();
