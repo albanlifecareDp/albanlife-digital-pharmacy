@@ -123,19 +123,13 @@ button:disabled {
       Sign in with your registered AlbanLife administrator account.
     </p>
 
-    <input
-      id="email"
-      type="email"
+    <input id="email" type="email"
       placeholder="Administrator email"
-      autocomplete="username"
-    >
+      autocomplete="username">
 
-    <input
-      id="password"
-      type="password"
+    <input id="password" type="password"
       placeholder="Password"
-      autocomplete="current-password"
-    >
+      autocomplete="current-password">
 
     <button id="loginButton" onclick="login()">
       Sign In
@@ -150,8 +144,7 @@ button:disabled {
       <h2>Welcome, Administrator</h2>
 
       <p class="small">
-        You can register hospitals and generate their unique
-        verification codes here.
+        Manage registered hospitals and test hospital verification codes.
       </p>
 
       <button class="secondary" onclick="logout()">
@@ -162,12 +155,9 @@ button:disabled {
     <div class="panel">
       <h2>Register Hospital</h2>
 
-      <input
-        id="hospitalName"
-        type="text"
+      <input id="hospitalName" type="text"
         maxlength="200"
-        placeholder="Enter hospital name"
-      >
+        placeholder="Enter hospital name">
 
       <button id="registerButton" onclick="registerHospital()">
         Register Hospital and Generate Code
@@ -185,10 +175,41 @@ button:disabled {
         </button>
 
         <p class="small">
-          Save this code securely and provide it to the
-          registered hospital. It will not be displayed again.
+          Save this code securely and provide it to the registered
+          hospital. It will not be displayed again.
         </p>
       </div>
+    </div>
+
+    <div class="panel">
+      <h2>Test Hospital Code Verification</h2>
+
+      <p class="small">
+        Enter the registered hospital name and its generated code
+        to confirm that the verification system is working.
+      </p>
+
+      <input id="verifyHospitalName"
+        type="text"
+        maxlength="200"
+        placeholder="Registered hospital name">
+
+      <input id="verifyHospitalCode"
+        type="password"
+        maxlength="100"
+        autocomplete="off"
+        placeholder="Hospital verification code">
+
+      <button id="verifyButton" onclick="verifyHospitalCode()">
+        Verify Hospital Code
+      </button>
+
+      <div id="verifyMessage" class="message"></div>
+
+      <p class="small">
+        Verification supports pharmacist review. It does not
+        automatically approve a prescription or medicine purchase.
+      </p>
     </div>
 
   </section>
@@ -225,7 +246,7 @@ async function login() {
   message.textContent = "Signing in...";
 
   try {
-    const { data, error } = await db.auth.signInWithPassword({
+    const { error } = await db.auth.signInWithPassword({
       email,
       password
     });
@@ -243,23 +264,35 @@ async function login() {
 }
 
 async function showDashboard() {
-  const { data } = await db.auth.getSession();
+  const { data, error } = await db.auth.getSession();
 
-  if (!data.session) {
-    document.getElementById("loginPanel")
-      .classList.remove("hidden");
+  if (error || !data.session) {
+    document.getElementById("loginPanel").classList.remove("hidden");
+    document.getElementById("dashboard").classList.add("hidden");
+    return;
+  }
 
-    document.getElementById("dashboard")
-      .classList.add("hidden");
+  // Confirm that the signed-in account is an authorised administrator.
+  const { data: admin, error: adminError } = await db
+    .from("admin_users")
+    .select("user_id")
+    .eq("user_id", data.session.user.id)
+    .maybeSingle();
+
+  if (adminError || !admin) {
+    await db.auth.signOut();
+
+    document.getElementById("loginPanel").classList.remove("hidden");
+    document.getElementById("dashboard").classList.add("hidden");
+
+    document.getElementById("loginMessage").textContent =
+      "This account is not authorised to access the administrator dashboard.";
 
     return;
   }
 
-  document.getElementById("loginPanel")
-    .classList.add("hidden");
-
-  document.getElementById("dashboard")
-    .classList.remove("hidden");
+  document.getElementById("loginPanel").classList.add("hidden");
+  document.getElementById("dashboard").classList.remove("hidden");
 }
 
 async function registerHospital() {
@@ -277,8 +310,7 @@ async function registerHospital() {
   button.disabled = true;
   message.textContent = "Registering hospital...";
 
-  document.getElementById("codeResult")
-    .classList.add("hidden");
+  document.getElementById("codeResult").classList.add("hidden");
 
   try {
     const { data, error } = await db.auth.getSession();
@@ -311,13 +343,10 @@ async function registerHospital() {
     document.getElementById("generatedCode").textContent =
       currentCode;
 
-    document.getElementById("codeResult")
-      .classList.remove("hidden");
-
+    document.getElementById("codeResult").classList.remove("hidden");
     document.getElementById("hospitalName").value = "";
 
-    message.textContent =
-      "Hospital registered successfully.";
+    message.textContent = "Hospital registered successfully.";
 
   } catch (error) {
     message.textContent =
@@ -338,12 +367,67 @@ async function copyCode() {
   }
 }
 
+async function verifyHospitalCode() {
+  const button = document.getElementById("verifyButton");
+  const message = document.getElementById("verifyMessage");
+
+  const hospitalName =
+    document.getElementById("verifyHospitalName").value.trim();
+
+  const hospitalCode =
+    document.getElementById("verifyHospitalCode").value.trim();
+
+  if (!hospitalName || !hospitalCode) {
+    message.textContent = "Enter both the hospital name and code.";
+    return;
+  }
+
+  button.disabled = true;
+  message.textContent = "Checking hospital code...";
+
+  try {
+    const response = await fetch("/api/verify-hospital-code", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        hospital_name: hospitalName,
+        hospital_code: hospitalCode
+      })
+    });
+
+    const result = await response.json();
+
+    if (!response.ok || !result.success || !result.verified) {
+      throw new Error(
+        result.error || "Hospital verification failed."
+      );
+    }
+
+    message.textContent =
+      "SUCCESS: " + result.message;
+
+    document.getElementById("verifyHospitalCode").value = "";
+
+  } catch (error) {
+    message.textContent =
+      "NOT VERIFIED: " +
+      (error.message || "Unable to verify hospital code.");
+
+  } finally {
+    button.disabled = false;
+  }
+}
+
 async function logout() {
   await db.auth.signOut();
 
   currentCode = "";
 
   document.getElementById("registerMessage").textContent = "";
+  document.getElementById("verifyMessage").textContent = "";
+  document.getElementById("verifyHospitalCode").value = "";
   document.getElementById("codeResult").classList.add("hidden");
 
   await showDashboard();
