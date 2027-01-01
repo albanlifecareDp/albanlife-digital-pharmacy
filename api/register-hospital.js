@@ -10,17 +10,15 @@ export default async function handler(req, res) {
   }
 
   try {
-    const authHeader = req.headers.authorization || "";
-    const token = authHeader.startsWith("Bearer ")
-      ? authHeader.slice(7)
-      : "";
+    const token = (req.headers.authorization || "")
+      .replace(/^Bearer\s+/i, "");
 
     const { hospital_name } = req.body || {};
 
     if (!token) {
       return res.status(401).json({
         success: false,
-        error: "Administrator login required."
+        error: "Please log in first."
       });
     }
 
@@ -31,7 +29,7 @@ export default async function handler(req, res) {
     ) {
       return res.status(400).json({
         success: false,
-        error: "Please enter a valid hospital name."
+        error: "Enter a valid hospital name."
       });
     }
 
@@ -39,25 +37,27 @@ export default async function handler(req, res) {
       process.env.SUPABASE_URL ||
       process.env.NEXT_PUBLIC_SUPABASE_URL;
 
+    const publicKey =
+      process.env.SUPABASE_PUBLISHABLE_KEY ||
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
     const serviceKey =
       process.env.SUPABASE_SERVICE_ROLE_KEY;
 
     const codeSecret =
       process.env.HOSPITAL_CODE_SECRET;
 
-    if (!supabaseUrl || !serviceKey || !codeSecret) {
-      return res.status(500).json({
-        success: false,
-        error: "Server configuration is incomplete."
-      });
+    if (!supabaseUrl || !publicKey ||
+        !serviceKey || !codeSecret) {
+      throw new Error("Server configuration incomplete.");
     }
 
-    // Verify the administrator's Supabase login.
+    // Verify the logged-in Supabase user.
     const userResponse = await fetch(
       `${supabaseUrl}/auth/v1/user`,
       {
         headers: {
-          apikey: serviceKey,
+          apikey: publicKey,
           Authorization: `Bearer ${token}`
         }
       }
@@ -66,13 +66,13 @@ export default async function handler(req, res) {
     if (!userResponse.ok) {
       return res.status(401).json({
         success: false,
-        error: "Invalid or expired login."
+        error: "Your login has expired. Please log in again."
       });
     }
 
     const user = await userResponse.json();
 
-    // Check administrator privileges.
+    // Check the administrator registry.
     const adminUrl = new URL(
       "/rest/v1/admin_users",
       supabaseUrl
@@ -90,7 +90,7 @@ export default async function handler(req, res) {
     });
 
     if (!adminResponse.ok) {
-      throw new Error("Administrator check failed.");
+      throw new Error("Administrator verification failed.");
     }
 
     const admins = await adminResponse.json();
@@ -102,8 +102,8 @@ export default async function handler(req, res) {
       });
     }
 
-    // Generate a unique hospital code.
-    const hospitalCode = randomBytes(12)
+    // Generate a strong, random hospital code.
+    const hospitalCode = randomBytes(16)
       .toString("hex")
       .toUpperCase();
 
@@ -111,7 +111,6 @@ export default async function handler(req, res) {
       .update(`${codeSecret}:${hospitalCode}`)
       .digest("hex");
 
-    // Register hospital and store only the code hash.
     const insertResponse = await fetch(
       `${supabaseUrl}/rest/v1/partner_hospitals`,
       {
@@ -131,15 +130,14 @@ export default async function handler(req, res) {
     );
 
     if (!insertResponse.ok) {
-      throw new Error("Hospital registration failed.");
+      throw new Error("Could not register hospital.");
     }
 
     return res.status(201).json({
       success: true,
       hospital_name: hospital_name.trim(),
       hospital_code: hospitalCode,
-      message:
-        "Hospital registered. Save this code securely; it will not be displayed again."
+      message: "Hospital registered. Save this code securely."
     });
 
   } catch (error) {
@@ -147,7 +145,7 @@ export default async function handler(req, res) {
 
     return res.status(500).json({
       success: false,
-      error: "Unable to register hospital."
+      error: "Unable to register hospital at this time."
     });
   }
 }
