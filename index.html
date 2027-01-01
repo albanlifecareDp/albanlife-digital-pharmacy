@@ -8,12 +8,10 @@
 <title>AlbanLife Care Digital Pharmacy</title>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="https://js.paystack.co/v2/inline.js"></script>
+<script src="https://js.paystack.co/v2/inline.js"></script>
 
 <style>
-* {
-  box-sizing: border-box;
-}
+* { box-sizing: border-box; }
 
 body {
   margin: 0;
@@ -22,7 +20,6 @@ body {
   color: #071B35;
 }
 
-/* HEADER */
 header {
   background: #FFFFFF;
   color: #071B35;
@@ -34,24 +31,15 @@ header {
 header h1 {
   color: #071B35;
   font-size: 26px;
-  margin: 0 0 10px;
 }
 
-header p {
-  color: #071B35;
-  margin: 5px;
-}
-
-/* MAIN CONTENT */
 .container {
   width: 92%;
   max-width: 1100px;
   margin: 25px auto;
 }
 
-h2 {
-  color: #071B35;
-}
+h2, h3 { color: #071B35; }
 
 .search-box {
   width: 100%;
@@ -62,40 +50,31 @@ h2 {
   margin-bottom: 20px;
 }
 
-/* PRODUCT DISPLAY */
 .products {
   display: grid;
-  grid-template-columns:
-    repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fit,minmax(220px,1fr));
   gap: 18px;
 }
 
-.product {
+.product, .cart {
   background: #FFFFFF;
   color: #071B35;
   border: 1px solid #D4AF37;
   border-radius: 10px;
   padding: 18px;
+  margin-bottom: 20px;
   box-shadow: 0 2px 8px rgba(7,27,53,0.08);
 }
 
-.product h3 {
-  color: #071B35;
-  margin-top: 0;
-}
-
 .product p {
-  color: #071B35;
   line-height: 1.5;
 }
 
 .price {
-  color: #071B35 !important;
   font-size: 19px;
   font-weight: bold;
 }
 
-/* BUTTONS */
 button {
   background: #D4AF37;
   color: #FFFFFF;
@@ -106,28 +85,34 @@ button {
   font-weight: bold;
 }
 
-button:hover {
-  background: #B89425;
-}
+button:hover { background: #B89425; }
 
 button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
 
-/* CART */
-.cart {
-  background: #FFFFFF;
-  color: #071B35;
+#prescriptionPanel {
+  display: none;
+  border: 2px solid #D4AF37;
+}
+
+#prescriptionPanel input,
+#checkoutPanel input {
+  width: 100%;
+  padding: 13px;
+  margin: 8px 0;
+  border: 1px solid #071B35;
+  border-radius: 6px;
+  font-size: 15px;
+}
+
+#checkoutPanel {
+  display: none;
   border: 2px solid #D4AF37;
   border-radius: 10px;
   padding: 20px;
-  margin-top: 30px;
-}
-
-.cart h2,
-.cart h3 {
-  color: #071B35;
+  margin-top: 20px;
 }
 
 .cart-item {
@@ -145,38 +130,13 @@ button:disabled {
   margin-top: 15px;
 }
 
-/* CHECKOUT */
-#checkoutPanel {
-  display: none;
-  background: #FFFFFF;
-  color: #071B35;
-  padding: 20px;
-  border: 2px solid #D4AF37;
-  border-radius: 10px;
-  margin-top: 20px;
-}
-
-#checkoutPanel h2,
-#checkoutPanel h3 {
-  color: #071B35;
-}
-
-#checkoutPanel input {
-  width: 100%;
-  padding: 13px;
-  margin: 8px 0;
-  border: 1px solid #071B35;
-  border-radius: 6px;
-  font-size: 15px;
-}
-
 .message {
-  padding: 15px;
-  color: #071B35;
+  padding: 12px;
   text-align: center;
+  color: #071B35;
+  white-space: pre-line;
 }
 
-/* FOOTER */
 footer {
   background: #FFFFFF;
   color: #071B35;
@@ -186,19 +146,9 @@ footer {
   border-top: 3px solid #D4AF37;
 }
 
-footer p {
-  color: #071B35;
-  margin: 7px;
-}
-
-@media (max-width: 600px) {
-  header h1 {
-    font-size: 22px;
-  }
-
-  .products {
-    grid-template-columns: 1fr;
-  }
+@media(max-width:600px) {
+  header h1 { font-size: 22px; }
+  .products { grid-template-columns: 1fr; }
 }
 </style>
 </head>
@@ -213,169 +163,168 @@ footer p {
 
 <main class="container">
 
-  <h2>Find Your Products</h2>
+<h2>Find Your Products</h2>
 
-  <input
-    type="search"
-    id="search"
-    class="search-box"
-    placeholder="Search medicines, products or categories..."
-  >
+<input
+  type="search"
+  id="search"
+  class="search-box"
+  placeholder="Search medicines, products or categories..."
+>
 
-  <div id="status" class="message">
-    Connecting to product catalogue...
-  </div>
+<div id="status" class="message">
+Connecting to product catalogue...
+</div>
 
-  <div id="products" class="products"></div>
-  
+<div id="products" class="products"></div>
+
+<!-- PRESCRIPTION UPLOAD -->
+
 <section class="cart" id="prescriptionPanel">
-  <h2>Prescription Upload</h2>
 
-  <p>
-    Upload your prescription for review by our registered pharmacist.
-  </p>
+<h2>Prescription Upload</h2>
 
-  <form id="prescriptionForm">
+<p>
+This medicine requires a prescription.
+Upload your prescription for review by our registered pharmacist.
+</p>
 
-    <input
-      id="prescriptionName"
-      type="text"
-      placeholder="Customer full name"
-      maxlength="150"
-      required
-    >
+<form id="prescriptionForm">
 
-    <input
-      id="prescriptionEmail"
-      type="email"
-      placeholder="Email address"
-      required
-    >
+<input
+  id="prescriptionName"
+  type="text"
+  placeholder="Customer full name"
+  maxlength="150"
+  required
+>
 
-    <input
-      id="prescriptionPhone"
-      type="tel"
-      placeholder="Phone number"
-    >
+<input
+  id="prescriptionEmail"
+  type="email"
+  placeholder="Email address"
+  required
+>
 
-    <input
-      id="hospitalName"
-      type="text"
-      placeholder="Hospital or clinic name (if applicable)"
-      maxlength="200"
-    >
+<input
+  id="prescriptionPhone"
+  type="tel"
+  placeholder="Phone number"
+>
 
-    <input
-      id="hospitalCode"
-      type="password"
-      placeholder="Hospital verification code (if required)"
-      autocomplete="off"
-    >
+<input
+  id="hospitalName"
+  type="text"
+  placeholder="Hospital or clinic name (if applicable)"
+  maxlength="200"
+>
+
+<input
+  id="hospitalCode"
+  type="password"
+  placeholder="Hospital verification code (if required)"
+  autocomplete="off"
+>
+
 <label for="prescriptionFile">
-  Select prescription image or PDF
+Select prescription image or PDF
 </label>
 
-    <input
-      id="prescriptionFile"
-      type="file"
-      accept="image/jpeg,image/png,image/webp,application/pdf"
-      required
-    >
+<input
+  id="prescriptionFile"
+  type="file"
+  accept="image/jpeg,image/png,image/webp,application/pdf"
+  required
+>
 
-    <p class="small">
-      Maximum file size: 10MB. Your prescription will be stored privately.
-    </p>
+<p>Maximum file size: 10MB.</p>
 
-    <button type="submit" id="prescriptionSubmit">
-      Submit Prescription for Review
-    </button>
+<button type="submit" id="prescriptionSubmit">
+Submit Prescription for Review
+</button>
 
-    <p id="prescriptionMessage" class="message"></p>
+<p id="prescriptionMessage" class="message"></p>
 
-  </form>
+</form>
 </section>
 
+<!-- SHOPPING CART -->
 
-  <section class="cart">
+<section class="cart">
 
-    <h2>Shopping Cart</h2>
+<h2>Shopping Cart</h2>
 
-    <div id="cartItems">
-      Your cart is empty.
-    </div>
+<div id="cartItems">Your cart is empty.</div>
 
-    <h3 id="total">Total: ₦0</h3>
+<h3 id="total">Total: ₦0</h3>
 
-    <button
-      class="checkout"
-      onclick="showCheckout()">
-      Proceed to Check Out
-    </button>
+<button class="checkout" onclick="showCheckout()">
+Proceed to Check Out
+</button>
 
-  </section>
+</section>
 
-  <section id="checkoutPanel">
+<!-- CUSTOMER CHECKOUT -->
 
-    <h2>Customer Checkout</h2>
+<section id="checkoutPanel">
 
-    <p>Please enter your delivery details.</p>
+<h2>Customer Checkout</h2>
 
-    <input
-  id="customerName"
-  placeholder="Full Name"
->
+<p>Please enter your delivery details.</p>
 
-<input
-  id="customerEmail"
-  type="email"
-  placeholder="Email Address"
->
+<input id="customerName" placeholder="Full Name">
 
-<input
-  id="customerPhone"
-  type="tel"
-  placeholder="Phone Number"
->
+<input id="customerEmail" type="email"
+placeholder="Email Address">
 
-<input
-  id="customerAddress"
-  placeholder="Delivery Address"
->
+<input id="customerPhone" type="tel"
+placeholder="Phone Number">
 
-    <h3 id="checkoutTotal">Total: ₦0</h3>
+<input id="customerAddress"
+placeholder="Delivery Address">
 
-    <button onclick="confirmOrder()">
-      Continue to Payment
-    </button>
+<h3 id="checkoutTotal">Total: ₦0</h3>
 
-    <p id="checkoutMessage"></p>
+<button onclick="confirmOrder()">
+Continue to Payment
+</button>
 
-  </section>
+<p id="checkoutMessage" class="message"></p>
+
+</section>
 
 </main>
 
 <footer>
-  <h3>AlbanLife Care Digital Pharmacy</h3>
-  <p>Healthcare at Your Fingertips.</p>
-  <p>Quality Healthcare Products You Can Trust.</p>
-  <p>© 2026 AlbanLife Care. All Rights Reserved.</p>
+<h3>AlbanLife Care Digital Pharmacy</h3>
+<p>Healthcare at Your Fingertips.</p>
+<p>Quality Healthcare Products You Can Trust.</p>
+<p>© 2027 AlbanLife Care. All Rights Reserved.</p>
 </footer>
 
 <script>
 
+// ===================================
 // SUPABASE CONNECTION
-const SUPABASE_URL = "https://mddcndmlkgfhbtdklyzt.supabase.co";
+// ===================================
 
-const SUPABASE_KEY = "sb_publishable_oqxMMgK8gpOLkeYr4fxMOg_Wyr1sO4z";
+const SUPABASE_URL =
+"https://mddcndmlkgfhbtdklyzt.supabase.co";
+
+const SUPABASE_KEY =
+"sb_publishable_oqxMMgK8gpOLkeYr4fxMOg_Wyr1sO4z";
 
 const db = window.supabase.createClient(
   SUPABASE_URL,
   SUPABASE_KEY
 );
+
 let allProducts = [];
 let cart = [];
 
-// GET PRODUCT PRICE
+// ===================================
+// PRODUCT HELPERS
+// ===================================
 
 function getPrice(product) {
   return Number(
@@ -385,7 +334,23 @@ function getPrice(product) {
   );
 }
 
+function isPrescriptionRequired(product) {
+
+  const value = String(
+    product.prescription_required ?? ""
+  ).trim().toLowerCase();
+
+  return [
+    "yes",
+    "true",
+    "1",
+    "required"
+  ].includes(value);
+}
+
+// ===================================
 // LOAD PRODUCTS
+// ===================================
 
 async function loadProducts() {
 
@@ -404,20 +369,23 @@ async function loadProducts() {
     allProducts = data || [];
 
     status.textContent =
-  "Showing 8 products. Search to explore our full catalogue.";
+      "Showing 8 products. Search to explore our full catalogue.";
 
-displayProducts(allProducts.slice(0, 8));
+    displayProducts(allProducts.slice(0, 8));
 
   } catch (error) {
 
-    status.textContent =
-      "Unable to load products. Please check your connection and database permissions.";
-
     console.error(error);
+
+    status.textContent =
+      "Unable to load products. Please check your connection.";
+
   }
 }
 
+// ===================================
 // DISPLAY PRODUCTS
+// ===================================
 
 function displayProducts(products) {
 
@@ -427,8 +395,7 @@ function displayProducts(products) {
   container.innerHTML = "";
 
   if (!products.length) {
-    container.textContent =
-      "No matching products found.";
+    container.textContent = "No matching products found.";
     return;
   }
 
@@ -437,13 +404,13 @@ function displayProducts(products) {
     const price = getPrice(product);
 
     const hasStockInfo =
-  product.stock_quantity !== null &&
-  product.stock_quantity !== undefined &&
-  product.stock_quantity !== "";
+      product.stock_quantity !== null &&
+      product.stock_quantity !== undefined &&
+      product.stock_quantity !== "";
 
-const stock = hasStockInfo
-  ? Number(product.stock_quantity)
-  : null;
+    const stock = hasStockInfo
+      ? Number(product.stock_quantity)
+      : null;
 
     const card = document.createElement("div");
     card.className = "product";
@@ -467,8 +434,7 @@ const stock = hasStockInfo
 
     const dosage = document.createElement("p");
     dosage.textContent =
-      "Dosage form: " +
-      (product.dosage_form || "N/A");
+      "Dosage form: " + (product.dosage_form || "N/A");
 
     const priceText = document.createElement("p");
     priceText.className = "price";
@@ -477,18 +443,19 @@ const stock = hasStockInfo
 
     const stockText = document.createElement("p");
 
-stockText.textContent = !hasStockInfo
-  ? "Stock availability to be confirmed"
-  : stock > 0
-    ? "Available stock: " + stock
-    : "Out of stock";
+    stockText.textContent = !hasStockInfo
+      ? "Stock availability to be confirmed"
+      : stock > 0
+        ? "Available stock: " + stock
+        : "Out of stock";
 
-const button = document.createElement("button");
+    const button = document.createElement("button");
 
-button.textContent = "Add to Cart";
-button.disabled = hasStockInfo && stock <= 0;
+    button.textContent = "Add to Cart";
 
-button.onclick = () => addToCart(product);
+    button.disabled = hasStockInfo && stock <= 0;
+
+    button.onclick = () => addToCart(product);
 
     card.append(
       heading,
@@ -501,25 +468,26 @@ button.onclick = () => addToCart(product);
       button
     );
 
-        container.appendChild(card);
+    container.appendChild(card);
 
   });
 
 }
 
-// SEARCH PRODUCTS
+// ===================================
+// PRODUCT SEARCH
+// ===================================
+
 document.getElementById("search")
 .addEventListener("input", function() {
 
   const term = this.value.trim().toLowerCase();
 
-  const status = document.getElementById("status");
-
   if (!term) {
 
     displayProducts(allProducts.slice(0, 8));
 
-    status.textContent =
+    document.getElementById("status").textContent =
       "Showing 8 products. Search to explore our full catalogue.";
 
     return;
@@ -542,10 +510,14 @@ document.getElementById("search")
 
   displayProducts(filtered);
 
-  status.textContent =
+  document.getElementById("status").textContent =
     filtered.length + " matching products found.";
 
 });
+
+// ===================================
+// ADD TO CART
+// ===================================
 
 function addToCart(product) {
 
@@ -584,9 +556,32 @@ function addToCart(product) {
   }
 
   updateCart();
+
+  // AUTOMATIC PRESCRIPTION REQUEST
+
+  if (isPrescriptionRequired(product)) {
+
+    const prescriptionPanel =
+      document.getElementById("prescriptionPanel");
+
+    prescriptionPanel.style.display = "block";
+
+    prescriptionPanel.scrollIntoView({
+      behavior: "smooth",
+      block: "start"
+    });
+
+    document.getElementById("prescriptionMessage")
+      .textContent =
+      "Prescription required. Please upload your prescription for pharmacist approval before purchasing this medicine.";
+
+  }
+
 }
 
+// ===================================
 // UPDATE CART
+// ===================================
 
 function updateCart() {
 
@@ -623,8 +618,11 @@ function updateCart() {
     remove.textContent = "Remove";
 
     remove.onclick = () => {
+
       cart.splice(index, 1);
+
       updateCart();
+
     };
 
     row.append(description, remove);
@@ -638,14 +636,43 @@ function updateCart() {
 
   document.getElementById("checkoutTotal").textContent =
     "Total: ₦" + total.toLocaleString("en-NG");
+
+  const needsPrescription =
+    cart.some(item => isPrescriptionRequired(item));
+
+  const prescriptionPanel =
+    document.getElementById("prescriptionPanel");
+
+  prescriptionPanel.style.display =
+    needsPrescription ? "block" : "none";
+
 }
 
+// ===================================
 // SHOW CHECKOUT
+// ===================================
 
 function showCheckout() {
 
   if (!cart.length) {
     alert("Please add products to your cart first.");
+    return;
+  }
+
+  const needsPrescription =
+    cart.some(item => isPrescriptionRequired(item));
+
+  if (needsPrescription) {
+
+    alert(
+      "Your cart contains prescription-required medicine. Pharmacist approval is required before payment."
+    );
+
+    document.getElementById("prescriptionPanel")
+      .scrollIntoView({
+        behavior: "smooth"
+      });
+
     return;
   }
 
@@ -660,17 +687,26 @@ function showCheckout() {
 
 }
 
-
-// CUSTOMER CHECKOUT AND PAYSTACK PAYMENT
-
+// ===================================
+// CUSTOMER PAYMENT
+// ===================================
 
 async function confirmOrder() {
-  const name = document.getElementById("customerName").value.trim();
-  const email = document.getElementById("customerEmail").value.trim();
-  const phone = document.getElementById("customerPhone").value.trim();
-  const address = document.getElementById("customerAddress").value.trim();
 
-  const message = document.getElementById("checkoutMessage");
+  const name =
+    document.getElementById("customerName").value.trim();
+
+  const email =
+    document.getElementById("customerEmail").value.trim();
+
+  const phone =
+    document.getElementById("customerPhone").value.trim();
+
+  const address =
+    document.getElementById("customerAddress").value.trim();
+
+  const message =
+    document.getElementById("checkoutMessage");
 
   if (!name || !email || !phone || !address) {
     alert("Please complete all customer details.");
@@ -687,9 +723,22 @@ async function confirmOrder() {
     return;
   }
 
-  if (typeof PaystackPop === "undefined") {
+  // Frontend protection.
+  // Server must also independently enforce this rule.
+
+  if (cart.some(item => isPrescriptionRequired(item))) {
+
     message.textContent =
-      "Payment service is unavailable. Please refresh the page and try again.";
+      "Payment is blocked until pharmacist approval is verified.";
+
+    return;
+  }
+
+  if (typeof PaystackPop === "undefined") {
+
+    message.textContent =
+      "Payment service unavailable. Please refresh and try again.";
+
     return;
   }
 
@@ -697,22 +746,28 @@ async function confirmOrder() {
     document.querySelector("#checkoutPanel button");
 
   checkoutButton.disabled = true;
-  message.textContent = "Preparing your secure payment...";
+
+  message.textContent =
+    "Preparing your secure payment...";
 
   try {
-    const response = await fetch("/api/initialize-payment", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        email: email,
-        cart: cart,
-        customerName: name,
-        customerPhone: phone,
-        deliveryAddress: address
-      })
-    });
+
+    const response = await fetch(
+      "/api/initialize-payment",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          email: email,
+          cart: cart,
+          customerName: name,
+          customerPhone: phone,
+          deliveryAddress: address
+        })
+      }
+    );
 
     const paymentData = await response.json();
 
@@ -722,82 +777,104 @@ async function confirmOrder() {
       );
     }
 
-    message.textContent = "Opening secure Paystack checkout...";
+    message.textContent =
+      "Opening secure Paystack checkout...";
 
     const popup = new PaystackPop();
 
-    popup.resumeTransaction(paymentData.access_code, {
+    popup.resumeTransaction(
+      paymentData.access_code,
+      {
 
-      onSuccess: async function(transaction) {
-        message.textContent =
-          "Payment received. Verifying your transaction...";
+        onSuccess: async function(transaction) {
 
-        try {
-          const verifyResponse = await fetch("/api/verify-payment", {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json"
-            },
-            body: JSON.stringify({
-              reference: transaction.reference
-            })
-          });
+          message.textContent =
+            "Payment received. Verifying your transaction...";
 
-          const verifyData = await verifyResponse.json();
+          try {
 
-          if (!verifyResponse.ok || !verifyData.success) {
-            throw new Error(
-              verifyData.error || "Payment verification failed."
+            const verifyResponse = await fetch(
+              "/api/verify-payment",
+              {
+                method: "POST",
+                headers: {
+                  "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                  reference: transaction.reference
+                })
+              }
             );
+
+            const verifyData =
+              await verifyResponse.json();
+
+            if (!verifyResponse.ok || !verifyData.success) {
+              throw new Error(
+                verifyData.error || "Payment verification failed."
+              );
+            }
+
+            message.textContent =
+              "PAYMENT SUCCESSFUL!\n\n" +
+              "Thank you, " + name + ".\n" +
+              "Your payment has been verified and your order saved.\n" +
+              "Payment Reference: " + verifyData.reference;
+
+            cart = [];
+
+            updateCart();
+
+            checkoutButton.disabled = false;
+
+          } catch (error) {
+
+            message.textContent =
+              "Payment verification could not be completed. Contact AlbanLife Care with reference: " +
+              transaction.reference;
+
+            checkoutButton.disabled = false;
+
           }
 
-          message.textContent =
-            "PAYMENT SUCCESSFUL!\n\n" +
-            "Thank you, " + name + ".\n" +
-            "Your payment has been verified and your order saved.\n" +
-            "Payment Reference: " + verifyData.reference +
-            "\n\nPlease keep this reference for your records.";
+        },
 
-          // Clear cart only after successful server verification
-          cart = [];
-          updateCart();
+        onCancel: function() {
+
+          message.textContent =
+            "Payment cancelled. Your cart is still available.";
 
           checkoutButton.disabled = false;
 
-        } catch (error) {
+        },
+
+        onError: function(error) {
+
           message.textContent =
-            "Your payment was submitted, but verification could not be completed. " +
-            "Please contact AlbanLife Care Digital Pharmacy with this reference: " +
-            transaction.reference;
+            "Payment error: " +
+            (error.message || "Please try again.");
 
           checkoutButton.disabled = false;
+
         }
-      },
 
-      onCancel: function() {
-        message.textContent =
-          "Payment was cancelled. Your cart is still available.";
-
-        checkoutButton.disabled = false;
-      },
-
-      onError: function(error) {
-        message.textContent =
-          "Unable to open payment checkout: " +
-          (error.message || "Please try again.");
-
-        checkoutButton.disabled = false;
       }
-
-    });
+    );
 
   } catch (error) {
+
     message.textContent =
-      error.message || "Something went wrong. Please try again.";
+      error.message || "Something went wrong.";
 
     checkoutButton.disabled = false;
+
   }
+
 }
+
+// ===================================
+// PRESCRIPTION SUBMISSION
+// ===================================
 
 document.getElementById("prescriptionForm")
 .addEventListener("submit", async function(event) {
@@ -821,15 +898,21 @@ document.getElementById("prescriptionForm")
   ];
 
   if (!file || !allowedTypes.includes(file.type)) {
+
     message.textContent =
       "Please select a JPG, PNG, WEBP or PDF file.";
+
     return;
+
   }
 
   if (file.size > 10 * 1024 * 1024) {
+
     message.textContent =
       "Your file must not exceed 10MB.";
+
     return;
+
   }
 
   const customerName =
@@ -845,36 +928,39 @@ document.getElementById("prescriptionForm")
     document.getElementById("hospitalName").value.trim();
 
   const hospitalCode =
-  document.getElementById("hospitalCode").value.trim();
+    document.getElementById("hospitalCode").value.trim();
 
-// Identify prescription-required products in the cart.
-const prescriptionProducts = cart.filter(item =>
-  String(item.prescription_required || "")
-    .trim()
-    .toLowerCase() === "yes"
-);
+  const prescriptionProducts = cart.filter(item =>
+    isPrescriptionRequired(item)
+  );
 
-// Prescription upload requires at least one
-// prescription-required product in the cart.
-if (prescriptionProducts.length === 0) {
+  if (!prescriptionProducts.length) {
+
+    message.textContent =
+      "Add a prescription-required medicine to your cart first.";
+
+    return;
+
+  }
+
+  if (prescriptionProducts.some(item => item.id == null)) {
+
+    message.textContent =
+      "Unable to identify a selected product. Please refresh the catalogue.";
+
+    return;
+
+  }
+
+  button.disabled = true;
+
   message.textContent =
-    "Please add at least one prescription-required medicine to your shopping cart before submitting a prescription.";
-  return;
-}
-
-// Confirm every selected product has a database ID.
-if (prescriptionProducts.some(item => item.id == null)) {
-  message.textContent =
-    "Unable to identify one of your selected products. Please refresh the catalogue and try again.";
-  return;
-}
-
-button.disabled = true;
-  message.textContent = "Preparing secure upload...";
+    "Preparing secure upload...";
 
   try {
 
-    // Request a temporary private upload link.
+    // CREATE SIGNED UPLOAD URL
+
     const uploadResponse = await fetch(
       "/api/create-prescription-upload",
       {
@@ -890,7 +976,8 @@ button.disabled = true;
       }
     );
 
-    const uploadData = await uploadResponse.json();
+    const uploadData =
+      await uploadResponse.json();
 
     if (!uploadResponse.ok || !uploadData.success) {
       throw new Error(
@@ -898,9 +985,11 @@ button.disabled = true;
       );
     }
 
-    message.textContent = "Uploading prescription securely...";
+    // UPLOAD TO PRIVATE SUPABASE STORAGE
 
-    // Upload directly into the private Supabase bucket.
+    message.textContent =
+      "Uploading prescription securely...";
+
     const { error: storageError } = await db.storage
       .from("prescription-images")
       .uploadToSignedUrl(
@@ -915,10 +1004,11 @@ button.disabled = true;
 
     if (storageError) throw storageError;
 
-    message.textContent =
-      "Registering prescription for pharmacist review...";
+    // SUBMIT PRESCRIPTION TO PHARMACIST
 
-    // Submit customer details and uploaded file reference.
+    message.textContent =
+      "Submitting prescription for pharmacist review...";
+
     const submitResponse = await fetch(
       "/api/submit-prescription",
       {
@@ -927,22 +1017,27 @@ button.disabled = true;
           "Content-Type": "application/json"
         },
         body: JSON.stringify({
-  customer_name: customerName,
-  customer_email: customerEmail,
-  customer_phone: customerPhone,
-  image_path: uploadData.path,
-  hospital_name: hospitalName,
-  hospital_code: hospitalCode,
 
-  products: prescriptionProducts.map(item => ({
-    product_id: item.id,
-    quantity: item.quantity
-  }))
-})
+          customer_name: customerName,
+          customer_email: customerEmail,
+          customer_phone: customerPhone,
+
+          image_path: uploadData.path,
+
+          hospital_name: hospitalName,
+          hospital_code: hospitalCode,
+
+          products: prescriptionProducts.map(item => ({
+            product_id: item.id,
+            quantity: item.quantity
+          }))
+
+        })
       }
     );
 
-    const submitData = await submitResponse.json();
+    const submitData =
+      await submitResponse.json();
 
     if (!submitResponse.ok || !submitData.success) {
       throw new Error(
@@ -951,26 +1046,34 @@ button.disabled = true;
     }
 
     message.textContent =
-      "Prescription submitted successfully! " +
-      "Your request is awaiting pharmacist review. " +
-      "Reference: " + submitData.request_id;
+      "Prescription submitted successfully!\n" +
+      "Your request is awaiting pharmacist review.\n" +
+      "Reference: " + submitData.request_id +
+      "\nPayment remains blocked until approval.";
 
     document.getElementById("prescriptionForm").reset();
 
   } catch (error) {
 
-    console.error("Prescription submission error:", error);
+    console.error(
+      "Prescription submission error:",
+      error
+    );
 
     message.textContent =
       error.message || "Unable to submit prescription.";
 
   } finally {
+
     button.disabled = false;
+
   }
 
 });
 
+// ===================================
 // START WEBSITE
+// ===================================
 
 loadProducts();
 
