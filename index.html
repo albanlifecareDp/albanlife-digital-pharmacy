@@ -227,6 +227,75 @@ footer p {
   </div>
 
   <div id="products" class="products"></div>
+  
+<section class="cart" id="prescriptionPanel">
+  <h2>Prescription Upload</h2>
+
+  <p>
+    Upload your prescription for review by our registered pharmacist.
+  </p>
+
+  <form id="prescriptionForm">
+
+    <input
+      id="prescriptionName"
+      type="text"
+      placeholder="Customer full name"
+      maxlength="150"
+      required
+    >
+
+    <input
+      id="prescriptionEmail"
+      type="email"
+      placeholder="Email address"
+      required
+    >
+
+    <input
+      id="prescriptionPhone"
+      type="tel"
+      placeholder="Phone number"
+    >
+
+    <input
+      id="hospitalName"
+      type="text"
+      placeholder="Hospital or clinic name (if applicable)"
+      maxlength="200"
+    >
+
+    <input
+      id="hospitalCode"
+      type="password"
+      placeholder="Hospital verification code (if required)"
+      autocomplete="off"
+    >
+
+    <label for="prescriptionFile">
+      **Select prescription image or PDF**
+    </label>
+
+    <input
+      id="prescriptionFile"
+      type="file"
+      accept="image/jpeg,image/png,image/webp,application/pdf"
+      required
+    >
+
+    <p class="small">
+      Maximum file size: 10MB. Your prescription will be stored privately.
+    </p>
+
+    <button type="submit" id="prescriptionSubmit">
+      Submit Prescription for Review
+    </button>
+
+    <p id="prescriptionMessage" class="message"></p>
+
+  </form>
+</section>
+
 
   <section class="cart">
 
@@ -730,6 +799,150 @@ async function confirmOrder() {
     checkoutButton.disabled = false;
   }
 }
+
+document.getElementById("prescriptionForm")
+.addEventListener("submit", async function(event) {
+
+  event.preventDefault();
+
+  const button =
+    document.getElementById("prescriptionSubmit");
+
+  const message =
+    document.getElementById("prescriptionMessage");
+
+  const file =
+    document.getElementById("prescriptionFile").files[0];
+
+  const allowedTypes = [
+    "image/jpeg",
+    "image/png",
+    "image/webp",
+    "application/pdf"
+  ];
+
+  if (!file || !allowedTypes.includes(file.type)) {
+    message.textContent =
+      "Please select a JPG, PNG, WEBP or PDF file.";
+    return;
+  }
+
+  if (file.size > 10 * 1024 * 1024) {
+    message.textContent =
+      "Your file must not exceed 10MB.";
+    return;
+  }
+
+  const customerName =
+    document.getElementById("prescriptionName").value.trim();
+
+  const customerEmail =
+    document.getElementById("prescriptionEmail").value.trim();
+
+  const customerPhone =
+    document.getElementById("prescriptionPhone").value.trim();
+
+  const hospitalName =
+    document.getElementById("hospitalName").value.trim();
+
+  const hospitalCode =
+    document.getElementById("hospitalCode").value.trim();
+
+  button.disabled = true;
+  message.textContent = "Preparing secure upload...";
+
+  try {
+
+    // Request a temporary private upload link.
+    const uploadResponse = await fetch(
+      "/api/create-prescription-upload",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          file_name: file.name,
+          content_type: file.type,
+          file_size: file.size
+        })
+      }
+    );
+
+    const uploadData = await uploadResponse.json();
+
+    if (!uploadResponse.ok || !uploadData.success) {
+      throw new Error(
+        uploadData.error || "Unable to prepare upload."
+      );
+    }
+
+    message.textContent = "Uploading prescription securely...";
+
+    // Upload directly into the private Supabase bucket.
+    const { error: storageError } = await db.storage
+      .from("prescription-images")
+      .uploadToSignedUrl(
+        uploadData.path,
+        uploadData.token,
+        file,
+        {
+          contentType: file.type,
+          upsert: false
+        }
+      );
+
+    if (storageError) throw storageError;
+
+    message.textContent =
+      "Registering prescription for pharmacist review...";
+
+    // Submit customer details and uploaded file reference.
+    const submitResponse = await fetch(
+      "/api/submit-prescription",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          customer_name: customerName,
+          customer_email: customerEmail,
+          customer_phone: customerPhone,
+          image_path: uploadData.path,
+          hospital_name: hospitalName,
+          hospital_code: hospitalCode
+        })
+      }
+    );
+
+    const submitData = await submitResponse.json();
+
+    if (!submitResponse.ok || !submitData.success) {
+      throw new Error(
+        submitData.error || "Prescription submission failed."
+      );
+    }
+
+    message.textContent =
+      "Prescription submitted successfully! " +
+      "Your request is awaiting pharmacist review. " +
+      "Reference: " + submitData.request_id;
+
+    document.getElementById("prescriptionForm").reset();
+
+  } catch (error) {
+
+    console.error("Prescription submission error:", error);
+
+    message.textContent =
+      error.message || "Unable to submit prescription.";
+
+  } finally {
+    button.disabled = false;
+  }
+
+});
 
 // START WEBSITE
 
