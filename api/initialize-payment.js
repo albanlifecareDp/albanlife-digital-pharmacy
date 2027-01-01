@@ -7,30 +7,55 @@ export default async function handler(req, res) {
   }
 
   try {
-    const { email, cart } = req.body || {};
+    const {
+      email,
+      cart,
+      customerName,
+      customerPhone,
+      deliveryAddress
+    } = req.body || {};
+
+    // VALIDATE CUSTOMER DETAILS
 
     if (
       typeof email !== "string" ||
       !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
+      typeof customerName !== "string" ||
+      !customerName.trim() ||
+      typeof customerPhone !== "string" ||
+      !customerPhone.trim() ||
+      typeof deliveryAddress !== "string" ||
+      !deliveryAddress.trim() ||
       !Array.isArray(cart) ||
       cart.length === 0 ||
       cart.length > 50
     ) {
       return res.status(400).json({
-        error: "Valid email and shopping cart are required."
+        error: "Valid customer details and shopping cart are required."
       });
     }
+
+    // ENVIRONMENT VARIABLES
 
     const secretKey = process.env.PAYSTACK_SECRET_KEY;
     const publicKey = process.env.PAYSTACK_PUBLIC_KEY;
     const supabaseUrl = process.env.SUPABASE_URL;
     const supabaseKey = process.env.SUPABASE_PUBLISHABLE_KEY;
+    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
-    if (!secretKey || !publicKey || !supabaseUrl || !supabaseKey) {
+    if (
+      !secretKey ||
+      !publicKey ||
+      !supabaseUrl ||
+      !supabaseKey ||
+      !serviceKey
+    ) {
       return res.status(500).json({
         error: "Payment service is not configured."
       });
     }
+
+    // VERIFY PRODUCTS FROM SUPABASE
 
     const productResponse = await fetch(
       `${supabaseUrl}/rest/v1/products?select=*&limit=1000`,
@@ -111,6 +136,8 @@ export default async function handler(req, res) {
       });
     }
 
+    // CALCULATE VERIFIED PAYMENT
+
     const amountKobo = Math.round(totalNaira * 100);
 
     if (
@@ -122,6 +149,8 @@ export default async function handler(req, res) {
       });
     }
 
+    // INITIALIZE PAYSTACK PAYMENT
+
     const paymentResponse = await fetch(
       "https://api.paystack.co/transaction/initialize",
       {
@@ -131,7 +160,7 @@ export default async function handler(req, res) {
           "Content-Type": "application/json"
         },
         body: JSON.stringify({
-          email,
+          email: email.trim(),
           amount: amountKobo,
           currency: "NGN",
           metadata: {
@@ -146,16 +175,60 @@ export default async function handler(req, res) {
     const paymentResult = await paymentResponse.json();
 
     if (!paymentResponse.ok || !paymentResult.status) {
-      console.error("Paystack initialization failed.");
       return res.status(502).json({
         error: "Unable to initialize payment. Please try again."
       });
     }
 
+    const reference = paymentResult.data.reference;
+
+    // SAVE PENDING ORDER TO SUPABASE
+
+    const order = {
+      customer_name: customerName.trim(),
+      customer_email: email.trim(),
+      customer_phone: customerPhone.trim(),
+      delivery_address: deliveryAddress.trim(),
+      items: verifiedItems,
+      amount_kobo: amountKobo,
+      total_amount_kobo: amountKobo,
+      currency: "NGN",
+      payment_reference: reference,
+      payment_status: "pending"
+    };
+
+    const orderResponse = await fetch(
+      `${supabaseUrl}/rest/v1/orders`,
+      {
+        method: "POST",
+        headers: {
+          apikey: serviceKey,
+          Authorization: `Bearer ${serviceKey}`,
+          "Content-Type": "application/json",
+          Prefer: "return=minimal"
+        },
+        body: JSON.stringify(order)
+      }
+    );
+
+    if (!orderResponse.ok) {
+      console.error(
+        "Supabase order save failed:",
+        orderResponse.status
+      );
+
+      return res.status(500).json({
+        error: "Unable to save your order. Please contact support before attempting another payment."
+      });
+    }
+
+    // RETURN PAYMENT ACCESS CODE
+
     return res.status(200).json({
+      success: true,
       public_key: publicKey,
       access_code: paymentResult.data.access_code,
-      reference: paymentResult.data.reference
+      reference: reference
     });
 
   } catch (error) {
