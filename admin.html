@@ -1,0 +1,363 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<title>AlbanLife Administrator Dashboard</title>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #071B35;
+  color: white;
+}
+
+header {
+  padding: 24px 16px;
+  text-align: center;
+  border-bottom: 3px solid #D4AF37;
+}
+
+header h1 {
+  color: #D4AF37;
+  margin: 0 0 8px;
+  font-size: 23px;
+}
+
+.container {
+  width: 92%;
+  max-width: 650px;
+  margin: 30px auto;
+}
+
+.panel {
+  background: #102B49;
+  border: 1px solid #D4AF37;
+  border-radius: 12px;
+  padding: 22px;
+  margin-bottom: 20px;
+}
+
+h2 { color: #D4AF37; }
+
+input {
+  width: 100%;
+  padding: 14px;
+  margin: 9px 0;
+  border: 1px solid #D4AF37;
+  border-radius: 6px;
+  font-size: 16px;
+}
+
+button {
+  width: 100%;
+  padding: 14px;
+  margin-top: 12px;
+  background: #D4AF37;
+  color: #071B35;
+  border: none;
+  border-radius: 6px;
+  font-weight: bold;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+.secondary {
+  background: transparent;
+  color: white;
+  border: 1px solid #D4AF37;
+}
+
+.hidden { display: none; }
+
+.message {
+  margin-top: 14px;
+  padding: 12px;
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+}
+
+.code-box {
+  background: #071B35;
+  border: 1px dashed #D4AF37;
+  padding: 15px;
+  margin-top: 15px;
+  overflow-wrap: anywhere;
+  font-weight: bold;
+  color: #D4AF37;
+}
+
+.small {
+  font-size: 13px;
+  line-height: 1.6;
+  color: #dce5ef;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <h1>AlbanLife Care</h1>
+  <div>Administrator Dashboard</div>
+</header>
+
+<main class="container">
+
+  <section id="loginPanel" class="panel">
+    <h2>Administrator Login</h2>
+
+    <p class="small">
+      Sign in with your registered AlbanLife administrator account.
+    </p>
+
+    <input
+      id="email"
+      type="email"
+      placeholder="Administrator email"
+      autocomplete="username"
+    >
+
+    <input
+      id="password"
+      type="password"
+      placeholder="Password"
+      autocomplete="current-password"
+    >
+
+    <button id="loginButton" onclick="login()">
+      Sign In
+    </button>
+
+    <div id="loginMessage" class="message"></div>
+  </section>
+
+  <section id="dashboard" class="hidden">
+
+    <div class="panel">
+      <h2>Welcome, Administrator</h2>
+
+      <p class="small">
+        You can register hospitals and generate their unique
+        verification codes here.
+      </p>
+
+      <button class="secondary" onclick="logout()">
+        Sign Out
+      </button>
+    </div>
+
+    <div class="panel">
+      <h2>Register Hospital</h2>
+
+      <input
+        id="hospitalName"
+        type="text"
+        maxlength="200"
+        placeholder="Enter hospital name"
+      >
+
+      <button id="registerButton" onclick="registerHospital()">
+        Register Hospital and Generate Code
+      </button>
+
+      <div id="registerMessage" class="message"></div>
+
+      <div id="codeResult" class="hidden">
+        <h3>New Hospital Verification Code</h3>
+
+        <div id="generatedCode" class="code-box"></div>
+
+        <button onclick="copyCode()">
+          Copy Hospital Code
+        </button>
+
+        <p class="small">
+          Save this code securely and provide it to the
+          registered hospital. It will not be displayed again.
+        </p>
+      </div>
+    </div>
+
+  </section>
+
+</main>
+
+<script>
+const SUPABASE_URL =
+  "https://mddcndmlkgfhbtdklyzt.supabase.co";
+
+const SUPABASE_KEY =
+  "sb_publishable_oqxMMgK8gpOLkeYr4fxMOg_Wyr1sO4z";
+
+const db = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_KEY
+);
+
+let currentCode = "";
+
+async function login() {
+  const button = document.getElementById("loginButton");
+  const message = document.getElementById("loginMessage");
+
+  const email = document.getElementById("email").value.trim();
+  const password = document.getElementById("password").value;
+
+  if (!email || !password) {
+    message.textContent = "Enter your email and password.";
+    return;
+  }
+
+  button.disabled = true;
+  message.textContent = "Signing in...";
+
+  try {
+    const { data, error } = await db.auth.signInWithPassword({
+      email,
+      password
+    });
+
+    if (error) throw error;
+
+    await showDashboard();
+
+  } catch (error) {
+    message.textContent =
+      error.message || "Unable to sign in.";
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function showDashboard() {
+  const { data } = await db.auth.getSession();
+
+  if (!data.session) {
+    document.getElementById("loginPanel")
+      .classList.remove("hidden");
+
+    document.getElementById("dashboard")
+      .classList.add("hidden");
+
+    return;
+  }
+
+  document.getElementById("loginPanel")
+    .classList.add("hidden");
+
+  document.getElementById("dashboard")
+    .classList.remove("hidden");
+}
+
+async function registerHospital() {
+  const button = document.getElementById("registerButton");
+  const message = document.getElementById("registerMessage");
+
+  const hospitalName =
+    document.getElementById("hospitalName").value.trim();
+
+  if (!hospitalName) {
+    message.textContent = "Enter a hospital name.";
+    return;
+  }
+
+  button.disabled = true;
+  message.textContent = "Registering hospital...";
+
+  document.getElementById("codeResult")
+    .classList.add("hidden");
+
+  try {
+    const { data, error } = await db.auth.getSession();
+
+    if (error || !data.session) {
+      throw new Error("Please sign in again.");
+    }
+
+    const response = await fetch("/api/register-hospital", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer " + data.session.access_token
+      },
+      body: JSON.stringify({
+        hospital_name: hospitalName
+      })
+    });
+
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+      throw new Error(
+        result.error || "Hospital registration failed."
+      );
+    }
+
+    currentCode = result.hospital_code;
+
+    document.getElementById("generatedCode").textContent =
+      currentCode;
+
+    document.getElementById("codeResult")
+      .classList.remove("hidden");
+
+    document.getElementById("hospitalName").value = "";
+
+    message.textContent =
+      "Hospital registered successfully.";
+
+  } catch (error) {
+    message.textContent =
+      error.message || "Something went wrong.";
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function copyCode() {
+  if (!currentCode) return;
+
+  try {
+    await navigator.clipboard.writeText(currentCode);
+    alert("Hospital code copied.");
+  } catch (error) {
+    alert("Copy unavailable. Please select and copy the code manually.");
+  }
+}
+
+async function logout() {
+  await db.auth.signOut();
+
+  currentCode = "";
+
+  document.getElementById("registerMessage").textContent = "";
+  document.getElementById("codeResult").classList.add("hidden");
+
+  await showDashboard();
+}
+
+db.auth.onAuthStateChange((_event, session) => {
+  if (!session) {
+    document.getElementById("loginPanel").classList.remove("hidden");
+    document.getElementById("dashboard").classList.add("hidden");
+  }
+});
+
+showDashboard();
+</script>
+
+</body>
+</html>
