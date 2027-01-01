@@ -28,10 +28,7 @@ header {
   border-bottom: 3px solid #D4AF37;
 }
 
-header h1 {
-  color: #071B35;
-  font-size: 26px;
-}
+header h1 { color: #071B35; font-size: 26px; }
 
 .container {
   width: 92%;
@@ -67,11 +64,7 @@ h2, h3 { color: #071B35; }
 }
 
 .product p { line-height: 1.5; }
-
-.price {
-  font-size: 19px;
-  font-weight: bold;
-}
+.price { font-size: 19px; font-weight: bold; }
 
 button {
   background: #D4AF37;
@@ -135,8 +128,6 @@ button:disabled {
   white-space: pre-line;
 }
 
-/* CUSTOMER PRESCRIPTION STATUS */
-
 .prescription-status-card {
   display: none;
   background: #071B35;
@@ -147,16 +138,14 @@ button:disabled {
   margin: 20px 0;
 }
 
-.prescription-status-card h2 {
-  color: #D4AF37;
-}
+.prescription-status-card h2 { color: #D4AF37; }
 
 .prescription-status-card p {
   line-height: 1.6;
   overflow-wrap: anywhere;
 }
 
-.prescription-status-card .status-value {
+.status-value {
   background: #D4AF37;
   color: #071B35;
   padding: 13px;
@@ -167,22 +156,16 @@ button:disabled {
   margin: 12px 0;
 }
 
-.prescription-status-card .status-approved {
+.status-approved,
+.status-rejected,
+.status-more-info {
   background: #FFFFFF;
   color: #071B35;
 }
 
-.prescription-status-card .status-rejected {
-  background: #FFFFFF;
-  color: #9B1C1C;
-}
+.status-rejected { color: #9B1C1C; }
 
-.prescription-status-card .status-more-info {
-  background: #FFFFFF;
-  color: #071B35;
-}
-
-.prescription-status-card .status-message {
+.status-message {
   background: #FFFFFF;
   color: #071B35;
   padding: 14px;
@@ -233,8 +216,6 @@ Connecting to product catalogue...
 
 <div id="products" class="products"></div>
 
-<!-- PRESCRIPTION UPLOAD -->
-
 <section class="cart" id="prescriptionPanel">
 
 <h2>Prescription Upload</h2>
@@ -246,40 +227,25 @@ Upload your prescription for review by our registered pharmacist.
 
 <form id="prescriptionForm">
 
-<input
-  id="prescriptionName"
-  type="text"
-  placeholder="Customer full name"
-  maxlength="150"
-  required
->
+<input id="prescriptionName"
+type="text" placeholder="Customer full name"
+maxlength="150" required>
 
-<input
-  id="prescriptionEmail"
-  type="email"
-  placeholder="Email address"
-  required
->
+<input id="prescriptionEmail"
+type="email" placeholder="Email address" required>
 
-<input
-  id="prescriptionPhone"
-  type="tel"
-  placeholder="Phone number"
->
+<input id="prescriptionPhone"
+type="tel" placeholder="Phone number">
 
-<input
-  id="hospitalName"
-  type="text"
-  placeholder="Hospital or clinic name (if applicable)"
-  maxlength="200"
->
+<input id="hospitalName"
+type="text"
+placeholder="Hospital or clinic name (if applicable)"
+maxlength="200">
 
-<input
-  id="hospitalCode"
-  type="password"
-  placeholder="Hospital verification code (if required)"
-  autocomplete="off"
->
+<input id="hospitalCode"
+type="password"
+placeholder="Hospital verification code (if required)"
+autocomplete="off">
 
 <label for="prescriptionFile">
 Select prescription image or PDF
@@ -303,12 +269,8 @@ Submit Prescription for Review
 </form>
 </section>
 
-<!-- CUSTOMER PRESCRIPTION STATUS -->
-
-<section
-  class="prescription-status-card"
-  id="prescriptionStatusCard"
->
+<section class="prescription-status-card"
+id="prescriptionStatusCard">
 
 <h2>Your Prescription Status</h2>
 
@@ -316,10 +278,7 @@ Submit Prescription for Review
 
 <p id="customerPrescriptionReference"></p>
 
-<div
-  class="status-value"
-  id="customerPrescriptionStatus"
->
+<div class="status-value" id="customerPrescriptionStatus">
 Checking status...
 </div>
 
@@ -327,22 +286,15 @@ Checking status...
 Please wait while we check your prescription.
 </p>
 
-<div
-  class="status-message"
-  id="customerPrescriptionMessage"
-  style="display:none;"
-></div>
+<div class="status-message"
+id="customerPrescriptionMessage"
+style="display:none;"></div>
 
-<button
-  type="button"
-  onclick="checkPrescriptionStatus()"
->
+<button type="button" onclick="checkPrescriptionStatus()">
 Refresh Prescription Status
 </button>
 
 </section>
-
-<!-- SHOPPING CART -->
 
 <section class="cart">
 
@@ -358,8 +310,6 @@ Proceed to Check Out
 
 </section>
 
-<!-- CUSTOMER CHECKOUT -->
-
 <section id="checkoutPanel">
 
 <h2>Customer Checkout</h2>
@@ -368,18 +318,18 @@ Proceed to Check Out
 
 <input id="customerName" placeholder="Full Name">
 
-<input id="customerEmail" type="email"
-placeholder="Email Address">
+<input id="customerEmail"
+type="email" placeholder="Email Address">
 
-<input id="customerPhone" type="tel"
-placeholder="Phone Number">
+<input id="customerPhone"
+type="tel" placeholder="Phone Number">
 
 <input id="customerAddress"
 placeholder="Delivery Address">
 
 <h3 id="checkoutTotal">Total: ₦0</h3>
 
-<button onclick="confirmOrder()">
+<button id="paymentButton" onclick="confirmOrder()">
 Continue to Payment
 </button>
 
@@ -406,12 +356,16 @@ const SUPABASE_URL =
 "https://mddcndmlkgfhbtdklyzt.supabase.co";
 
 const SUPABASE_KEY =
-"sb_publishable_oqxMMgK8gpOLkeYr4fxMOg_Wyr1sO4z";
+"sb_publishable_oqxMMgK8GpOLkeYr4fxMOg_Wyr1sO4z";
 
 const db = window.supabase.createClient(
   SUPABASE_URL,
   SUPABASE_KEY
 );
+
+// ===================================
+// WEBSITE STATE
+// ===================================
 
 let allProducts = [];
 let cart = [];
@@ -419,16 +373,137 @@ let cart = [];
 let latestPrescriptionStatus = null;
 let statusCheckInProgress = false;
 
+const CART_STORAGE_KEY =
+"albanlife_saved_cart";
+
+const PRESCRIPTION_REFERENCE_KEY =
+"albanlife_prescription_reference";
+
+const PRESCRIPTION_EMAIL_KEY =
+"albanlife_prescription_email";
+
+// ===================================
+// STORAGE HELPERS
+// ===================================
+
+function saveCart() {
+
+  try {
+
+    const savedItems = cart.map(item => ({
+      id: item.id,
+      quantity: item.quantity
+    }));
+
+    localStorage.setItem(
+      CART_STORAGE_KEY,
+      JSON.stringify(savedItems)
+    );
+
+  } catch (error) {
+
+    console.error("Unable to save cart:", error);
+
+  }
+
+}
+
+function clearSavedCart() {
+
+  cart = [];
+
+  localStorage.removeItem(CART_STORAGE_KEY);
+
+  updateCart();
+
+}
+
+function restoreCart() {
+
+  try {
+
+    const saved = localStorage.getItem(
+      CART_STORAGE_KEY
+    );
+
+    if (!saved) {
+      cart = [];
+      updateCart();
+      return;
+    }
+
+    const savedItems = JSON.parse(saved);
+
+    if (!Array.isArray(savedItems)) {
+      cart = [];
+      updateCart();
+      return;
+    }
+
+    const restored = [];
+
+    savedItems.forEach(savedItem => {
+
+      if (
+        savedItem.id === undefined ||
+        !Number.isInteger(Number(savedItem.quantity)) ||
+        Number(savedItem.quantity) < 1
+      ) {
+        return;
+      }
+
+      const product = allProducts.find(item =>
+        String(item.id) === String(savedItem.id)
+      );
+
+      if (!product) {
+        console.warn(
+          "Saved product was not found:",
+          savedItem.id
+        );
+        return;
+      }
+
+      restored.push({
+        ...product,
+        quantity: Number(savedItem.quantity)
+      });
+
+    });
+
+    cart = restored;
+
+    updateCart();
+
+    console.log(
+      "Shopping cart restored:",
+      cart.length,
+      "products"
+    );
+
+  } catch (error) {
+
+    console.error("Cart restoration error:", error);
+
+    cart = [];
+    updateCart();
+
+  }
+
+}
+
 // ===================================
 // PRODUCT HELPERS
 // ===================================
 
 function getPrice(product) {
+
   return Number(
     product.selling_price_ngn ??
     product.suggested_price_ngn ??
     0
   );
+
 }
 
 function isPrescriptionRequired(product) {
@@ -443,6 +518,7 @@ function isPrescriptionRequired(product) {
     "1",
     "required"
   ].includes(value);
+
 }
 
 // ===================================
@@ -465,6 +541,10 @@ async function loadProducts() {
 
     allProducts = data || [];
 
+    // RESTORE SAVED CART AFTER PRODUCTS LOAD
+
+    restoreCart();
+
     status.textContent =
       "Showing 8 products. Search to explore our full catalogue.";
 
@@ -478,6 +558,7 @@ async function loadProducts() {
       "Unable to load products. Please check your connection.";
 
   }
+
 }
 
 // ===================================
@@ -492,8 +573,12 @@ function displayProducts(products) {
   container.innerHTML = "";
 
   if (!products.length) {
-    container.textContent = "No matching products found.";
+
+    container.textContent =
+      "No matching products found.";
+
     return;
+
   }
 
   products.forEach(product => {
@@ -550,7 +635,8 @@ function displayProducts(products) {
 
     button.textContent = "Add to Cart";
 
-    button.disabled = hasStockInfo && stock <= 0;
+    button.disabled =
+      hasStockInfo && stock <= 0;
 
     button.onclick = () => addToCart(product);
 
@@ -588,6 +674,7 @@ document.getElementById("search")
       "Showing 8 products. Search to explore our full catalogue.";
 
     return;
+
   }
 
   const filtered = allProducts.filter(product => {
@@ -637,8 +724,10 @@ function addToCart(product) {
   if (existing) {
 
     if (hasStockInfo && existing.quantity >= stock) {
+
       alert("Available stock limit reached.");
       return;
+
     }
 
     existing.quantity++;
@@ -675,10 +764,14 @@ function addToCart(product) {
 }
 
 // ===================================
-// UPDATE CART
+// UPDATE AND SAVE CART
 // ===================================
 
 function updateCart() {
+
+  // SAVE EVERY CART CHANGE
+
+  saveCart();
 
   const container =
     document.getElementById("cartItems");
@@ -688,7 +781,9 @@ function updateCart() {
   let total = 0;
 
   if (!cart.length) {
+
     container.textContent = "Your cart is empty.";
+
   }
 
   cart.forEach((item, index) => {
@@ -742,8 +837,10 @@ function updateCart() {
     needsPrescription ? "block" : "none";
 
   if (!needsPrescription) {
+
     document.getElementById("checkoutPanel").style.display =
       "none";
+
   }
 
 }
@@ -755,8 +852,10 @@ function updateCart() {
 async function showCheckout() {
 
   if (!cart.length) {
+
     alert("Please add products to your cart first.");
     return;
+
   }
 
   const needsPrescription =
@@ -765,10 +864,11 @@ async function showCheckout() {
   if (needsPrescription) {
 
     const requestId = localStorage.getItem(
-      "albanlife_prescription_reference"
+      PRESCRIPTION_REFERENCE_KEY
     );
 
     if (!requestId) {
+
       alert(
         "Please submit your prescription for pharmacist review first."
       );
@@ -779,6 +879,7 @@ async function showCheckout() {
         });
 
       return;
+
     }
 
     await checkPrescriptionStatus();
@@ -795,7 +896,22 @@ async function showCheckout() {
         });
 
       return;
+
     }
+
+    // RESTORE THE EMAIL USED FOR PRESCRIPTION SUBMISSION
+
+    const savedEmail = localStorage.getItem(
+      PRESCRIPTION_EMAIL_KEY
+    );
+
+    if (savedEmail) {
+
+      document.getElementById("customerEmail").value =
+        savedEmail;
+
+    }
+
   }
 
   const panel =
@@ -831,21 +947,25 @@ async function confirmOrder() {
     document.getElementById("checkoutMessage");
 
   if (!name || !email || !phone || !address) {
+
     alert("Please complete all customer details.");
     return;
+
   }
 
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+
     alert("Please enter a valid email address.");
     return;
+
   }
 
   if (!cart.length) {
+
     alert("Your shopping cart is empty.");
     return;
-  }
 
-  // VERIFY PRESCRIPTION APPROVAL BEFORE PAYMENT
+  }
 
   const needsPrescription =
     cart.some(item => isPrescriptionRequired(item));
@@ -855,13 +975,32 @@ async function confirmOrder() {
   if (needsPrescription) {
 
     prescriptionRequestId = localStorage.getItem(
-      "albanlife_prescription_reference"
+      PRESCRIPTION_REFERENCE_KEY
     );
 
     if (!prescriptionRequestId) {
+
       message.textContent =
         "Please submit your prescription for pharmacist review first.";
+
       return;
+
+    }
+
+    const savedEmail = localStorage.getItem(
+      PRESCRIPTION_EMAIL_KEY
+    );
+
+    if (
+      savedEmail &&
+      email.toLowerCase() !== savedEmail.toLowerCase()
+    ) {
+
+      message.textContent =
+        "Please use the same email address submitted with your prescription.";
+
+      return;
+
     }
 
     message.textContent =
@@ -875,6 +1014,7 @@ async function confirmOrder() {
         "Payment is blocked. Your prescription must be approved by our pharmacist first.";
 
       return;
+
     }
 
   }
@@ -885,10 +1025,11 @@ async function confirmOrder() {
       "Payment service unavailable. Please refresh and try again.";
 
     return;
+
   }
 
   const checkoutButton =
-    document.querySelector("#checkoutPanel button");
+    document.getElementById("paymentButton");
 
   checkoutButton.disabled = true;
 
@@ -905,12 +1046,14 @@ async function confirmOrder() {
           "Content-Type": "application/json"
         },
         body: JSON.stringify({
+
           email: email,
           cart: cart,
           customerName: name,
           customerPhone: phone,
           deliveryAddress: address,
           prescription_request_id: prescriptionRequestId
+
         })
       }
     );
@@ -918,10 +1061,12 @@ async function confirmOrder() {
     const paymentData = await response.json();
 
     if (!response.ok || !paymentData.access_code) {
+
       throw new Error(
         paymentData.error ||
         "Unable to initialize payment."
       );
+
     }
 
     message.textContent =
@@ -956,11 +1101,16 @@ async function confirmOrder() {
             const verifyData =
               await verifyResponse.json();
 
-            if (!verifyResponse.ok || !verifyData.success) {
+            if (
+              !verifyResponse.ok ||
+              !verifyData.success
+            ) {
+
               throw new Error(
                 verifyData.error ||
                 "Payment verification failed."
               );
+
             }
 
             message.textContent =
@@ -969,13 +1119,21 @@ async function confirmOrder() {
               "Your payment has been verified and your order saved.\n" +
               "Payment Reference: " + verifyData.reference;
 
-            cart = [];
+            // CLEAR CART ONLY AFTER VERIFIED PAYMENT
 
-            updateCart();
+            clearSavedCart();
 
             checkoutButton.disabled = false;
 
+            document.getElementById("checkoutPanel")
+              .style.display = "none";
+
           } catch (error) {
+
+            console.error(
+              "Payment verification error:",
+              error
+            );
 
             message.textContent =
               "Payment verification could not be completed. Contact AlbanLife Care with reference: " +
@@ -1010,6 +1168,8 @@ async function confirmOrder() {
     );
 
   } catch (error) {
+
+    console.error("Payment error:", error);
 
     message.textContent =
       error.message || "Something went wrong.";
@@ -1115,9 +1275,11 @@ document.getElementById("prescriptionForm")
           "Content-Type": "application/json"
         },
         body: JSON.stringify({
+
           file_name: file.name,
           content_type: file.type,
           file_size: file.size
+
         })
       }
     );
@@ -1126,10 +1288,12 @@ document.getElementById("prescriptionForm")
       await uploadResponse.json();
 
     if (!uploadResponse.ok || !uploadData.success) {
+
       throw new Error(
         uploadData.error ||
         "Unable to prepare upload."
       );
+
     }
 
     message.textContent =
@@ -1183,24 +1347,37 @@ document.getElementById("prescriptionForm")
       await submitResponse.json();
 
     if (!submitResponse.ok || !submitData.success) {
+
       throw new Error(
         submitData.error ||
         "Prescription submission failed."
       );
+
     }
 
     if (!submitData.request_id) {
+
       throw new Error(
         "Prescription was submitted but no reference was returned. Please contact support before submitting again."
       );
+
     }
 
-    // SAVE CUSTOMER PRESCRIPTION REFERENCE
+    // SAVE PRESCRIPTION REFERENCE AND CUSTOMER EMAIL
 
     localStorage.setItem(
-      "albanlife_prescription_reference",
+      PRESCRIPTION_REFERENCE_KEY,
       submitData.request_id
     );
+
+    localStorage.setItem(
+      PRESCRIPTION_EMAIL_KEY,
+      customerEmail
+    );
+
+    // SAVE THE CART AGAIN BEFORE CHECKING STATUS
+
+    saveCart();
 
     latestPrescriptionStatus = "pending";
 
@@ -1208,11 +1385,10 @@ document.getElementById("prescriptionForm")
       "Prescription submitted successfully!\n" +
       "Your request is awaiting pharmacist review.\n" +
       "Reference: " + submitData.request_id +
-      "\nPayment remains blocked until approval.";
+      "\nYour selected medicines remain saved in your cart.\n" +
+      "Payment remains blocked until approval.";
 
     document.getElementById("prescriptionForm").reset();
-
-    // DISPLAY CUSTOMER STATUS
 
     await checkPrescriptionStatus();
 
@@ -1242,7 +1418,7 @@ document.getElementById("prescriptionForm")
 async function checkPrescriptionStatus() {
 
   const requestId = localStorage.getItem(
-    "albanlife_prescription_reference"
+    PRESCRIPTION_REFERENCE_KEY
   );
 
   const panel = document.getElementById(
@@ -1266,8 +1442,10 @@ async function checkPrescriptionStatus() {
   );
 
   if (!requestId) {
+
     latestPrescriptionStatus = null;
     return null;
+
   }
 
   panel.style.display = "block";
@@ -1292,10 +1470,12 @@ async function checkPrescriptionStatus() {
     const data = await response.json();
 
     if (!response.ok || !data.success) {
+
       throw new Error(
         data.error ||
         "Unable to check status."
       );
+
     }
 
     latestPrescriptionStatus = data.status;
@@ -1311,7 +1491,7 @@ async function checkPrescriptionStatus() {
         "AWAITING APPROVAL";
 
       explanation.textContent =
-        "Your prescription is awaiting review by our pharmacist. Please check again later.";
+        "Your prescription is awaiting review by our pharmacist. Your selected medicines remain saved in your cart. Please check again later.";
 
     }
 
@@ -1322,7 +1502,7 @@ async function checkPrescriptionStatus() {
       statusElement.classList.add("status-approved");
 
       explanation.textContent =
-        "Your prescription has been approved by our pharmacist. You can proceed to checkout using the same email address submitted with your prescription.";
+        "Your prescription has been approved by our pharmacist. Your selected medicines remain saved in your shopping cart. You can proceed to checkout using the same email address submitted with your prescription.";
 
     }
 
@@ -1336,9 +1516,12 @@ async function checkPrescriptionStatus() {
         "Your prescription was not approved. Please read the pharmacist's message below.";
 
       if (data.customer_message) {
+
         customerMessage.textContent =
           data.customer_message;
+
         customerMessage.style.display = "block";
+
       }
 
     }
@@ -1404,7 +1587,7 @@ async function refreshPrescriptionStatus() {
 
   if (
     !localStorage.getItem(
-      "albanlife_prescription_reference"
+      PRESCRIPTION_REFERENCE_KEY
     )
   ) return;
 
@@ -1422,16 +1605,34 @@ async function refreshPrescriptionStatus() {
 
 }
 
-// Check every 15 seconds.
-
 setInterval(function() {
+
   refreshPrescriptionStatus();
+
 }, 15000);
 
-// Restore last submitted prescription status.
+// ===================================
+// RESTORE WEBSITE WHEN OPENED
+// ===================================
 
 window.addEventListener("load", function() {
+
+  const savedEmail = localStorage.getItem(
+    PRESCRIPTION_EMAIL_KEY
+  );
+
+  if (savedEmail) {
+
+    document.getElementById("prescriptionEmail").value =
+      savedEmail;
+
+    document.getElementById("customerEmail").value =
+      savedEmail;
+
+  }
+
   refreshPrescriptionStatus();
+
 });
 
 // ===================================
