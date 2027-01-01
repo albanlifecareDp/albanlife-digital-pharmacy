@@ -239,7 +239,12 @@ const SUPABASE_URL =
   "https://mddcndmlkgfhbtdklyzt.supabase.co";
 
 const SUPABASE_KEY =
-  "sb_publishable_oqxMMgK8GpOLkeYr4fxMOg_Wyr1sO4z";
+eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1kZGNuZG1sa2dmaGJ0ZGtseXp0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg1NzMzNDQsImV4cCI6MjExNDE0OTM0NH0.t3p8P3r77PzbZz3uswroD65ZoPssJAvbAjHEEdWJAkU
+
+const db = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_KEY
+);
 
 const db = window.supabase.createClient(
   SUPABASE_URL,
