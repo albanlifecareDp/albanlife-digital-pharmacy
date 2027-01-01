@@ -153,6 +153,7 @@ button:disabled {
 
 .prescription-status-card p {
   line-height: 1.6;
+  overflow-wrap: anywhere;
 }
 
 .prescription-status-card .status-value {
@@ -187,6 +188,7 @@ button:disabled {
   padding: 14px;
   border-radius: 8px;
   white-space: pre-line;
+  overflow-wrap: anywhere;
   margin-top: 12px;
 }
 
@@ -413,6 +415,9 @@ const db = window.supabase.createClient(
 
 let allProducts = [];
 let cart = [];
+
+let latestPrescriptionStatus = null;
+let statusCheckInProgress = false;
 
 // ===================================
 // PRODUCT HELPERS
@@ -736,13 +741,18 @@ function updateCart() {
   prescriptionPanel.style.display =
     needsPrescription ? "block" : "none";
 
+  if (!needsPrescription) {
+    document.getElementById("checkoutPanel").style.display =
+      "none";
+  }
+
 }
 
 // ===================================
 // SHOW CHECKOUT
 // ===================================
 
-function showCheckout() {
+async function showCheckout() {
 
   if (!cart.length) {
     alert("Please add products to your cart first.");
@@ -754,16 +764,38 @@ function showCheckout() {
 
   if (needsPrescription) {
 
-    alert(
-      "Your cart contains prescription-required medicine. Pharmacist approval is required before payment."
+    const requestId = localStorage.getItem(
+      "albanlife_prescription_reference"
     );
 
-    document.getElementById("prescriptionPanel")
-      .scrollIntoView({
-        behavior: "smooth"
-      });
+    if (!requestId) {
+      alert(
+        "Please submit your prescription for pharmacist review first."
+      );
 
-    return;
+      document.getElementById("prescriptionPanel")
+        .scrollIntoView({
+          behavior: "smooth"
+        });
+
+      return;
+    }
+
+    await checkPrescriptionStatus();
+
+    if (latestPrescriptionStatus !== "approved") {
+
+      alert(
+        "Payment is unavailable. Your prescription must be approved by our pharmacist first."
+      );
+
+      document.getElementById("prescriptionStatusCard")
+        .scrollIntoView({
+          behavior: "smooth"
+        });
+
+      return;
+    }
   }
 
   const panel =
@@ -813,12 +845,38 @@ async function confirmOrder() {
     return;
   }
 
-  if (cart.some(item => isPrescriptionRequired(item))) {
+  // VERIFY PRESCRIPTION APPROVAL BEFORE PAYMENT
+
+  const needsPrescription =
+    cart.some(item => isPrescriptionRequired(item));
+
+  let prescriptionRequestId = null;
+
+  if (needsPrescription) {
+
+    prescriptionRequestId = localStorage.getItem(
+      "albanlife_prescription_reference"
+    );
+
+    if (!prescriptionRequestId) {
+      message.textContent =
+        "Please submit your prescription for pharmacist review first.";
+      return;
+    }
 
     message.textContent =
-      "Payment is blocked until pharmacist approval is verified.";
+      "Verifying pharmacist approval...";
 
-    return;
+    await checkPrescriptionStatus();
+
+    if (latestPrescriptionStatus !== "approved") {
+
+      message.textContent =
+        "Payment is blocked. Your prescription must be approved by our pharmacist first.";
+
+      return;
+    }
+
   }
 
   if (typeof PaystackPop === "undefined") {
@@ -851,7 +909,8 @@ async function confirmOrder() {
           cart: cart,
           customerName: name,
           customerPhone: phone,
-          deliveryAddress: address
+          deliveryAddress: address,
+          prescription_request_id: prescriptionRequestId
         })
       }
     );
@@ -860,7 +919,8 @@ async function confirmOrder() {
 
     if (!response.ok || !paymentData.access_code) {
       throw new Error(
-        paymentData.error || "Unable to initialize payment."
+        paymentData.error ||
+        "Unable to initialize payment."
       );
     }
 
@@ -898,7 +958,8 @@ async function confirmOrder() {
 
             if (!verifyResponse.ok || !verifyData.success) {
               throw new Error(
-                verifyData.error || "Payment verification failed."
+                verifyData.error ||
+                "Payment verification failed."
               );
             }
 
@@ -1066,7 +1127,8 @@ document.getElementById("prescriptionForm")
 
     if (!uploadResponse.ok || !uploadData.success) {
       throw new Error(
-        uploadData.error || "Unable to prepare upload."
+        uploadData.error ||
+        "Unable to prepare upload."
       );
     }
 
@@ -1122,16 +1184,25 @@ document.getElementById("prescriptionForm")
 
     if (!submitResponse.ok || !submitData.success) {
       throw new Error(
-        submitData.error || "Prescription submission failed."
+        submitData.error ||
+        "Prescription submission failed."
       );
     }
 
-    // SAVE THE CUSTOMER'S PRESCRIPTION REFERENCE
+    if (!submitData.request_id) {
+      throw new Error(
+        "Prescription was submitted but no reference was returned. Please contact support before submitting again."
+      );
+    }
+
+    // SAVE CUSTOMER PRESCRIPTION REFERENCE
 
     localStorage.setItem(
       "albanlife_prescription_reference",
       submitData.request_id
     );
+
+    latestPrescriptionStatus = "pending";
 
     message.textContent =
       "Prescription submitted successfully!\n" +
@@ -1153,7 +1224,8 @@ document.getElementById("prescriptionForm")
     );
 
     message.textContent =
-      error.message || "Unable to submit prescription.";
+      error.message ||
+      "Unable to submit prescription.";
 
   } finally {
 
@@ -1193,7 +1265,10 @@ async function checkPrescriptionStatus() {
     "customerPrescriptionReference"
   );
 
-  if (!requestId) return;
+  if (!requestId) {
+    latestPrescriptionStatus = null;
+    return null;
+  }
 
   panel.style.display = "block";
 
@@ -1218,9 +1293,12 @@ async function checkPrescriptionStatus() {
 
     if (!response.ok || !data.success) {
       throw new Error(
-        data.error || "Unable to check status."
+        data.error ||
+        "Unable to check status."
       );
     }
+
+    latestPrescriptionStatus = data.status;
 
     customerMessage.style.display = "none";
     customerMessage.textContent = "";
@@ -1244,7 +1322,7 @@ async function checkPrescriptionStatus() {
       statusElement.classList.add("status-approved");
 
       explanation.textContent =
-        "Your prescription has been approved by our pharmacist. Please follow the next instructions from AlbanLife Care.";
+        "Your prescription has been approved by our pharmacist. You can proceed to checkout using the same email address submitted with your prescription.";
 
     }
 
@@ -1283,15 +1361,34 @@ async function checkPrescriptionStatus() {
 
     }
 
+    else {
+
+      latestPrescriptionStatus = null;
+
+      throw new Error(
+        "Unknown prescription status."
+      );
+
+    }
+
+    return latestPrescriptionStatus;
+
   } catch (error) {
 
-    console.error("Status checking error:", error);
+    console.error(
+      "Status checking error:",
+      error
+    );
+
+    latestPrescriptionStatus = null;
 
     statusElement.textContent =
       "STATUS CHECK UNAVAILABLE";
 
     explanation.textContent =
       "We could not retrieve your latest prescription status. Please try again.";
+
+    return null;
 
   }
 
@@ -1300,8 +1397,6 @@ async function checkPrescriptionStatus() {
 // ===================================
 // AUTOMATIC STATUS REFRESH
 // ===================================
-
-let statusCheckInProgress = false;
 
 async function refreshPrescriptionStatus() {
 
@@ -1316,22 +1411,24 @@ async function refreshPrescriptionStatus() {
   statusCheckInProgress = true;
 
   try {
+
     await checkPrescriptionStatus();
+
   } finally {
+
     statusCheckInProgress = false;
+
   }
 
 }
 
-// Check again every 15 seconds without repeatedly
-// displaying popup alerts.
+// Check every 15 seconds.
 
 setInterval(function() {
   refreshPrescriptionStatus();
 }, 15000);
 
-// Restore the last submitted prescription status
-// when the customer reopens the website.
+// Restore last submitted prescription status.
 
 window.addEventListener("load", function() {
   refreshPrescriptionStatus();
