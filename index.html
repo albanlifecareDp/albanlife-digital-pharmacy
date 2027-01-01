@@ -66,9 +66,7 @@ h2, h3 { color: #071B35; }
   box-shadow: 0 2px 8px rgba(7,27,53,0.08);
 }
 
-.product p {
-  line-height: 1.5;
-}
+.product p { line-height: 1.5; }
 
 .price {
   font-size: 19px;
@@ -77,7 +75,7 @@ h2, h3 { color: #071B35; }
 
 button {
   background: #D4AF37;
-  color: #FFFFFF;
+  color: #071B35;
   border: none;
   padding: 12px 16px;
   border-radius: 6px;
@@ -135,6 +133,61 @@ button:disabled {
   text-align: center;
   color: #071B35;
   white-space: pre-line;
+}
+
+/* CUSTOMER PRESCRIPTION STATUS */
+
+.prescription-status-card {
+  display: none;
+  background: #071B35;
+  color: #FFFFFF;
+  border: 2px solid #D4AF37;
+  border-radius: 12px;
+  padding: 20px;
+  margin: 20px 0;
+}
+
+.prescription-status-card h2 {
+  color: #D4AF37;
+}
+
+.prescription-status-card p {
+  line-height: 1.6;
+}
+
+.prescription-status-card .status-value {
+  background: #D4AF37;
+  color: #071B35;
+  padding: 13px;
+  border-radius: 8px;
+  text-align: center;
+  font-weight: bold;
+  font-size: 19px;
+  margin: 12px 0;
+}
+
+.prescription-status-card .status-approved {
+  background: #FFFFFF;
+  color: #071B35;
+}
+
+.prescription-status-card .status-rejected {
+  background: #FFFFFF;
+  color: #9B1C1C;
+}
+
+.prescription-status-card .status-more-info {
+  background: #FFFFFF;
+  color: #071B35;
+}
+
+.prescription-status-card .status-message {
+  background: #FFFFFF;
+  color: #071B35;
+  padding: 14px;
+  border-radius: 8px;
+  white-space: pre-line;
+  margin-top: 12px;
 }
 
 footer {
@@ -246,6 +299,45 @@ Submit Prescription for Review
 <p id="prescriptionMessage" class="message"></p>
 
 </form>
+</section>
+
+<!-- CUSTOMER PRESCRIPTION STATUS -->
+
+<section
+  class="prescription-status-card"
+  id="prescriptionStatusCard"
+>
+
+<h2>Your Prescription Status</h2>
+
+<p>Your prescription reference:</p>
+
+<p id="customerPrescriptionReference"></p>
+
+<div
+  class="status-value"
+  id="customerPrescriptionStatus"
+>
+Checking status...
+</div>
+
+<p id="customerPrescriptionExplanation">
+Please wait while we check your prescription.
+</p>
+
+<div
+  class="status-message"
+  id="customerPrescriptionMessage"
+  style="display:none;"
+></div>
+
+<button
+  type="button"
+  onclick="checkPrescriptionStatus()"
+>
+Refresh Prescription Status
+</button>
+
 </section>
 
 <!-- SHOPPING CART -->
@@ -557,8 +649,6 @@ function addToCart(product) {
 
   updateCart();
 
-  // AUTOMATIC PRESCRIPTION REQUEST
-
   if (isPrescriptionRequired(product)) {
 
     const prescriptionPanel =
@@ -722,9 +812,6 @@ async function confirmOrder() {
     alert("Your shopping cart is empty.");
     return;
   }
-
-  // Frontend protection.
-  // Server must also independently enforce this rule.
 
   if (cart.some(item => isPrescriptionRequired(item))) {
 
@@ -959,8 +1046,6 @@ document.getElementById("prescriptionForm")
 
   try {
 
-    // CREATE SIGNED UPLOAD URL
-
     const uploadResponse = await fetch(
       "/api/create-prescription-upload",
       {
@@ -985,8 +1070,6 @@ document.getElementById("prescriptionForm")
       );
     }
 
-    // UPLOAD TO PRIVATE SUPABASE STORAGE
-
     message.textContent =
       "Uploading prescription securely...";
 
@@ -1003,8 +1086,6 @@ document.getElementById("prescriptionForm")
       );
 
     if (storageError) throw storageError;
-
-    // SUBMIT PRESCRIPTION TO PHARMACIST
 
     message.textContent =
       "Submitting prescription for pharmacist review...";
@@ -1045,6 +1126,13 @@ document.getElementById("prescriptionForm")
       );
     }
 
+    // SAVE THE CUSTOMER'S PRESCRIPTION REFERENCE
+
+    localStorage.setItem(
+      "albanlife_prescription_reference",
+      submitData.request_id
+    );
+
     message.textContent =
       "Prescription submitted successfully!\n" +
       "Your request is awaiting pharmacist review.\n" +
@@ -1052,6 +1140,10 @@ document.getElementById("prescriptionForm")
       "\nPayment remains blocked until approval.";
 
     document.getElementById("prescriptionForm").reset();
+
+    // DISPLAY CUSTOMER STATUS
+
+    await checkPrescriptionStatus();
 
   } catch (error) {
 
@@ -1069,6 +1161,180 @@ document.getElementById("prescriptionForm")
 
   }
 
+});
+
+// ===================================
+// CUSTOMER PRESCRIPTION STATUS
+// ===================================
+
+async function checkPrescriptionStatus() {
+
+  const requestId = localStorage.getItem(
+    "albanlife_prescription_reference"
+  );
+
+  const panel = document.getElementById(
+    "prescriptionStatusCard"
+  );
+
+  const statusElement = document.getElementById(
+    "customerPrescriptionStatus"
+  );
+
+  const explanation = document.getElementById(
+    "customerPrescriptionExplanation"
+  );
+
+  const customerMessage = document.getElementById(
+    "customerPrescriptionMessage"
+  );
+
+  const reference = document.getElementById(
+    "customerPrescriptionReference"
+  );
+
+  if (!requestId) return;
+
+  panel.style.display = "block";
+
+  reference.textContent = requestId;
+
+  try {
+
+    const response = await fetch(
+      "/api/get-prescription-status",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          request_id: requestId
+        })
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok || !data.success) {
+      throw new Error(
+        data.error || "Unable to check status."
+      );
+    }
+
+    customerMessage.style.display = "none";
+    customerMessage.textContent = "";
+
+    statusElement.className = "status-value";
+
+    if (data.status === "pending") {
+
+      statusElement.textContent =
+        "AWAITING APPROVAL";
+
+      explanation.textContent =
+        "Your prescription is awaiting review by our pharmacist. Please check again later.";
+
+    }
+
+    else if (data.status === "approved") {
+
+      statusElement.textContent = "APPROVED";
+
+      statusElement.classList.add("status-approved");
+
+      explanation.textContent =
+        "Your prescription has been approved by our pharmacist. Please follow the next instructions from AlbanLife Care.";
+
+    }
+
+    else if (data.status === "rejected") {
+
+      statusElement.textContent = "REJECTED";
+
+      statusElement.classList.add("status-rejected");
+
+      explanation.textContent =
+        "Your prescription was not approved. Please read the pharmacist's message below.";
+
+      if (data.customer_message) {
+        customerMessage.textContent =
+          data.customer_message;
+        customerMessage.style.display = "block";
+      }
+
+    }
+
+    else if (data.status === "more_info_required") {
+
+      statusElement.textContent =
+        "MORE INFORMATION REQUIRED";
+
+      statusElement.classList.add("status-more-info");
+
+      explanation.textContent =
+        "Our pharmacist needs additional information before completing the review.";
+
+      customerMessage.textContent =
+        data.customer_message ||
+        "Please contact AlbanLife Care for further instructions.";
+
+      customerMessage.style.display = "block";
+
+    }
+
+  } catch (error) {
+
+    console.error("Status checking error:", error);
+
+    statusElement.textContent =
+      "STATUS CHECK UNAVAILABLE";
+
+    explanation.textContent =
+      "We could not retrieve your latest prescription status. Please try again.";
+
+  }
+
+}
+
+// ===================================
+// AUTOMATIC STATUS REFRESH
+// ===================================
+
+let statusCheckInProgress = false;
+
+async function refreshPrescriptionStatus() {
+
+  if (statusCheckInProgress) return;
+
+  if (
+    !localStorage.getItem(
+      "albanlife_prescription_reference"
+    )
+  ) return;
+
+  statusCheckInProgress = true;
+
+  try {
+    await checkPrescriptionStatus();
+  } finally {
+    statusCheckInProgress = false;
+  }
+
+}
+
+// Check again every 15 seconds without repeatedly
+// displaying popup alerts.
+
+setInterval(function() {
+  refreshPrescriptionStatus();
+}, 15000);
+
+// Restore the last submitted prescription status
+// when the customer reopens the website.
+
+window.addEventListener("load", function() {
+  refreshPrescriptionStatus();
 });
 
 // ===================================
