@@ -1,13 +1,15 @@
 
 const crypto = require("crypto");
 
-module.exports = async function handler(req, res) {
+export default async function handler(req, res) {
   if (req.method !== "POST") {
     return res.status(405).json({
       success: false,
       error: "Method not allowed."
     });
   }
+
+  let createdRequestId = null;
 
   try {
     const SUPABASE_URL =
@@ -30,10 +32,12 @@ module.exports = async function handler(req, res) {
       customer_phone,
       image_path,
       hospital_name,
-      hospital_code
+      hospital_code,
+      products
     } = req.body || {};
 
-    // Validate customer details.
+    // CUSTOMER VALIDATION
+
     if (
       typeof customer_name !== "string" ||
       customer_name.trim().length < 2 ||
@@ -69,7 +73,8 @@ module.exports = async function handler(req, res) {
       });
     }
 
-    // Only accept paths created by the upload API.
+    // UPLOAD REFERENCE VALIDATION
+
     const validPath =
       typeof image_path === "string" &&
       /^incoming\/\d{4}-\d{2}-\d{2}\/[0-9a-f-]{36}\.(jpg|png|webp|pdf)$/i
@@ -82,7 +87,6 @@ module.exports = async function handler(req, res) {
       });
     }
 
-    // Confirm that the uploaded file exists in private storage.
     const storageResponse = await fetch(
       SUPABASE_URL +
       "/storage/v1/object/authenticated/" +
@@ -91,8 +95,8 @@ module.exports = async function handler(req, res) {
       {
         method: "HEAD",
         headers: {
-          "apikey": SERVICE_KEY,
-          "Authorization": "Bearer " + SERVICE_KEY
+          apikey: SERVICE_KEY,
+          Authorization: "Bearer " + SERVICE_KEY
         }
       }
     );
@@ -104,10 +108,102 @@ module.exports = async function handler(req, res) {
       });
     }
 
+    // VALIDATE SELECTED PRODUCTS
+
+    if (
+      !Array.isArray(products) ||
+      products.length === 0 ||
+      products.length > 50
+    ) {
+      return res.status(400).json({
+        success: false,
+        error: "Your cart must contain prescription-required products."
+      });
+    }
+
+    const seenIds = new Set();
+
+    for (const item of products) {
+      const id = String(item.product_id ?? "");
+      const quantity = Number(item.quantity);
+
+      if (
+        !/^\d+$/.test(id) ||
+        seenIds.has(id) ||
+        !Number.isSafeInteger(quantity) ||
+        quantity < 1 ||
+        quantity > 100
+      ) {
+        return res.status(400).json({
+          success: false,
+          error: "Invalid prescription product or quantity."
+        });
+      }
+
+      seenIds.add(id);
+    }
+
+    const productResponse = await fetch(
+      SUPABASE_URL +
+      "/rest/v1/products" +
+      "?select=id,product_name,prescription_required,requires_hospital_code" +
+      "&limit=1000",
+      {
+        headers: {
+          apikey: SERVICE_KEY,
+          Authorization: "Bearer " + SERVICE_KEY
+        }
+      }
+    );
+
+    if (!productResponse.ok) {
+      throw new Error("Unable to verify selected products.");
+    }
+
+    const catalogue = await productResponse.json();
+
+    const verifiedProducts = [];
+
+    for (const item of products) {
+      const product = catalogue.find(
+        p => String(p.id) === String(item.product_id)
+      );
+
+      if (
+        !product ||
+        String(product.prescription_required || "")
+          .trim().toLowerCase() !== "yes"
+      ) {
+        return res.status(400).json({
+          success: false,
+          error: "A selected product is not eligible for prescription submission."
+        });
+      }
+
+      verifiedProducts.push({
+        product_id: String(product.id),
+        product_name: product.product_name,
+        quantity: Number(item.quantity)
+      });
+    }
+
+    // HOSPITAL CODE REQUIREMENT
+
+    const hospitalCodeRequired = verifiedProducts.some(item => {
+      const product = catalogue.find(
+        p => String(p.id) === item.product_id
+      );
+
+      return product.requires_hospital_code === true;
+    });
+
     let hospitalVerified = false;
     let cleanHospitalName = null;
 
-    if (hospital_name !== undefined && hospital_name !== null) {
+    if (
+      hospital_name !== undefined &&
+      hospital_name !== null
+    ) {
       if (
         typeof hospital_name !== "string" ||
         hospital_name.trim().length > 200
@@ -121,7 +217,20 @@ module.exports = async function handler(req, res) {
       cleanHospitalName = hospital_name.trim() || null;
     }
 
-    // Verify the hospital code only when the customer supplies one.
+    if (
+      hospitalCodeRequired &&
+      (
+        typeof hospital_code !== "string" ||
+        !hospital_code.trim() ||
+        !cleanHospitalName
+      )
+    ) {
+      return res.status(400).json({
+        success: false,
+        error: "A hospital name and verification code are required for the selected product."
+      });
+    }
+
     if (hospital_code) {
       if (
         typeof hospital_code !== "string" ||
@@ -130,11 +239,12 @@ module.exports = async function handler(req, res) {
       ) {
         return res.status(400).json({
           success: false,
-          error: "Hospital name and a valid verification setup are required."
+          error: "Hospital name and verification setup are required."
         });
       }
 
-      const normalizedCode = hospital_code.trim().toUpperCase();
+      const normalizedCode =
+        hospital_code.trim().toUpperCase();
 
       const codeHash = crypto
         .createHash("sha256")
@@ -148,8 +258,8 @@ module.exports = async function handler(req, res) {
         "&select=hospital_name,is_active",
         {
           headers: {
-            "apikey": SERVICE_KEY,
-            "Authorization": "Bearer " + SERVICE_KEY
+            apikey: SERVICE_KEY,
+            Authorization: "Bearer " + SERVICE_KEY
           }
         }
       );
@@ -173,16 +283,17 @@ module.exports = async function handler(req, res) {
       hospitalVerified = true;
     }
 
-    // Create the pharmacist review request.
+    // CREATE PRESCRIPTION REQUEST
+
     const insertResponse = await fetch(
       SUPABASE_URL + "/rest/v1/prescription_requests",
       {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "apikey": SERVICE_KEY,
-          "Authorization": "Bearer " + SERVICE_KEY,
-          "Prefer": "return=representation"
+          apikey: SERVICE_KEY,
+          Authorization: "Bearer " + SERVICE_KEY,
+          Prefer: "return=representation"
         },
         body: JSON.stringify({
           customer_name: customer_name.trim(),
@@ -190,7 +301,7 @@ module.exports = async function handler(req, res) {
           customer_phone: customer_phone
             ? customer_phone.trim()
             : null,
-          image_path: image_path,
+          image_path,
           hospital_name: cleanHospitalName,
           hospital_code_verified: hospitalVerified,
           status: "pending",
@@ -202,27 +313,71 @@ module.exports = async function handler(req, res) {
     const inserted = await insertResponse.json();
 
     if (!insertResponse.ok || !inserted.length) {
-      console.error("Prescription database error:", inserted);
+      throw new Error("Unable to register prescription request.");
+    }
 
-      return res.status(500).json({
-        success: false,
-        error: "Unable to register your prescription request."
-      });
+    createdRequestId = inserted[0].id;
+
+    // LINK PRESCRIPTION TO SELECTED PRODUCTS
+
+    const itemRows = verifiedProducts.map(item => ({
+      prescription_request_id: createdRequestId,
+      product_id: item.product_id,
+      product_name: item.product_name,
+      quantity: item.quantity
+    }));
+
+    const itemResponse = await fetch(
+      SUPABASE_URL + "/rest/v1/prescription_request_items",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          apikey: SERVICE_KEY,
+          Authorization: "Bearer " + SERVICE_KEY,
+          Prefer: "return=minimal"
+        },
+        body: JSON.stringify(itemRows)
+      }
+    );
+
+    if (!itemResponse.ok) {
+      throw new Error("Unable to link prescription to selected products.");
     }
 
     return res.status(201).json({
       success: true,
       message: "Prescription submitted for pharmacist review.",
-      request_id: inserted[0].id,
+      request_id: createdRequestId,
       status: "pending"
     });
 
   } catch (error) {
     console.error("Prescription submission error:", error);
 
+    // Remove incomplete request if product linking failed.
+    if (createdRequestId) {
+      try {
+        await fetch(
+          SUPABASE_URL +
+          "/rest/v1/prescription_requests?id=eq." +
+          encodeURIComponent(createdRequestId),
+          {
+            method: "DELETE",
+            headers: {
+              apikey: SERVICE_KEY,
+              Authorization: "Bearer " + SERVICE_KEY
+            }
+          }
+        );
+      } catch (cleanupError) {
+        console.error("Prescription cleanup failed.");
+      }
+    }
+
     return res.status(500).json({
       success: false,
       error: "Unable to submit prescription. Please try again."
     });
   }
-};
+}
