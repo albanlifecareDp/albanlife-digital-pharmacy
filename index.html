@@ -550,14 +550,15 @@ async function loadProducts() {
 
     displayProducts(allProducts.slice(0, 8));
 
-  } catch (error) {
+} catch (error) {
 
-    console.error(error);
+    console.error("PRODUCT LOADING ERROR:", error);
 
     status.textContent =
-      "Unable to load products. Please check your connection.";
+      "Product loading error: " +
+      (error.message || JSON.stringify(error));
 
-  }
+}
 
 }
 
